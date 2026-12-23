@@ -11,7 +11,6 @@ import {
   upsertServer,
   patchServer,
   deleteServer,
-  listSkills,
   getSkill,
   upsertSkill,
   deleteSkill,
@@ -31,6 +30,20 @@ import {
   patchBundle,
   deleteBundle,
 } from "./catalog.mjs";
+import {
+  legacyServerView,
+  normalizeAgentPath,
+  listAgents,
+  getAgent,
+  upsertAgent,
+  registerAgent,
+  listVirtualServers,
+  getVirtualServer,
+  listSkillsLegacy,
+  skillLegacyView,
+  patchKeyLookupFromPool,
+  grantJwks,
+} from "./compat.mjs";
 
 const MAX_BODY = 8 * 1024 * 1024;
 
@@ -41,7 +54,14 @@ function sendJson(res, status, obj, headers = {}) {
 }
 
 function isPublicPath(path) {
-  return path === "/health" || path === "/.well-known/oauth-protected-resource" || path.startsWith("/.well-known/oauth-protected-resource/");
+  return (
+    path === "/health" ||
+    path === "/healthz" ||
+    path === "/api/jwks" ||
+    path === "/.well-known/grant-jwks.json" ||
+    path === "/.well-known/oauth-protected-resource" ||
+    path.startsWith("/.well-known/oauth-protected-resource/")
+  );
 }
 
 function requestOrigin(req) {
@@ -85,6 +105,8 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
     createAuthenticator({
       token: token === undefined ? (process.env.FD_GATEWAY_TOKEN ?? "") : token,
       logto: logto === undefined ? logtoConfigFromEnv(process.env) : logto,
+      // 旧 registry 的 wgk- patch key（退休过渡期兼容；无 pool 或表不存在时自动不认）
+      patchKeyLookup: pool ? patchKeyLookupFromPool(pool) : null,
     });
 
   const server = http.createServer(async (req, res) => {
@@ -113,6 +135,23 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
           });
         } catch (e) {
           return sendJson(res, 503, { ok: false, error: e.message });
+        }
+      }
+
+      // 旧 registry 的健康探针打的是 /healthz（退休过渡期兼容；免鉴权）
+      if (path === "/healthz" && method === "GET") return sendJson(res, 200, { status: "ok" });
+
+      // 旧 registry grant plane 的公开 JWKS（platform 的 ERP_GRANT_JWKS_URL 在读）。
+      // 同一把 GRANT_MASTER_SEED 走同一套 HKDF 派生，别处签的 grant 仍可验证。
+      if ((path === "/api/jwks" || path === "/.well-known/grant-jwks.json") && method === "GET") {
+        const auds = u.searchParams.getAll("aud");
+        if (auds.length === 0) return sendJson(res, 400, { detail: "at least one ?aud= is required (no public key dump)" });
+        try {
+          const seed = process.env.FD_GATEWAY_GRANT_MASTER_SEED ?? process.env.GRANT_MASTER_SEED ?? "";
+          const generation = Number.parseInt(process.env.FD_GATEWAY_GRANT_KEY_GENERATION ?? "1", 10) || 1;
+          return sendJson(res, 200, grantJwks(seed, auds, { generation }), { "cache-control": "public, max-age=300" });
+        } catch (e) {
+          return sendJson(res, 503, { detail: `grant signing unavailable: ${e.message}` });
         }
       }
 
@@ -152,11 +191,28 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
       }
 
       // ── MCP 端点 ──
-      if ((path === "/mcp" || path.startsWith("/mcp/")) && method === "POST") {
-        let serverName = null;
-        let bundleName = null;
-        if (path.startsWith("/mcp/bundle/")) bundleName = decodeURIComponent(path.slice("/mcp/bundle/".length));
-        else if (path !== "/mcp") serverName = decodeURIComponent(path.slice("/mcp/".length));
+      // 新形状：/mcp（全量）、/mcp/<server>、/mcp/bundle/<name>；
+      // 旧 registry 裸前缀形状（退休过渡期兼容）：/<server>/mcp、/virtual/<name>/mcp。
+      let mcpServer = null;
+      let mcpBundle = null;
+      let mcpHit = false;
+      if (path === "/mcp" || path.startsWith("/mcp/")) {
+        mcpHit = true;
+        if (path.startsWith("/mcp/bundle/")) mcpBundle = decodeURIComponent(path.slice("/mcp/bundle/".length));
+        else if (path !== "/mcp") mcpServer = decodeURIComponent(path.slice("/mcp/".length));
+      } else if (path.endsWith("/mcp")) {
+        const prefix = path.slice(0, -"/mcp".length);
+        if (prefix.startsWith("/virtual/")) {
+          mcpHit = true;
+          mcpBundle = decodeURIComponent(prefix.slice("/virtual/".length));
+        } else if (/^\/[^/]+$/.test(prefix)) {
+          mcpHit = true;
+          mcpServer = decodeURIComponent(prefix.slice(1));
+        }
+      }
+      if (mcpHit && method === "POST") {
+        const serverName = mcpServer;
+        const bundleName = mcpBundle;
         const raw = await readBody(req);
         let payload;
         try {
@@ -189,11 +245,23 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         return sendJson(res, 200, batch ? responses : responses[0]);
       }
 
-      // ── servers ──
+      // ── servers（GET 行带旧 registry 字段：path/is_enabled/display_name/…，见 compat.mjs） ──
       if (path === "/api/servers") {
         if (method === "GET") {
-          const servers = await listServers(pool);
-          return sendJson(res, 200, { servers, total: servers.length });
+          const servers = (await listServers(pool)).map(legacyServerView);
+          const rawLimit = Number.parseInt(u.searchParams.get("limit") ?? "", 10);
+          const offset = Math.max(Number.parseInt(u.searchParams.get("offset") ?? "0", 10) || 0, 0);
+          const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : servers.length;
+          const page = servers.slice(offset, offset + limit);
+          // 旧形状（total_count/limit/offset/has_next + servers）叠在新字段 total 上
+          return sendJson(res, 200, {
+            servers: page,
+            total: servers.length,
+            total_count: servers.length,
+            limit,
+            offset,
+            has_next: offset + page.length < servers.length,
+          });
         }
         if (method === "POST") {
           const s = await upsertServer(pool, await readJson(req));
@@ -206,7 +274,7 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         if (method === "GET") {
           const s = await getServer(pool, name);
           if (!s) return sendJson(res, 404, { error: `未知 server：${name}` });
-          return sendJson(res, 200, { server: s });
+          return sendJson(res, 200, { server: legacyServerView(s) });
         }
         if (method === "PATCH") {
           const s = await patchServer(pool, name, await readJson(req));
@@ -222,11 +290,66 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         }
       }
 
-      // ── skills ──
+      // ── 旧 registry 兼容面：agents / virtual-servers（退休过渡期，见 compat.mjs） ──
+      // 消费方：wanxing-facade、fleet-observer、agent-runner-serving、facet registry-bridge。
+      if (path === "/api/agents" && method === "GET") {
+        return sendJson(
+          res,
+          200,
+          await listAgents(pool, {
+            limit: u.searchParams.get("limit") ?? undefined,
+            offset: u.searchParams.get("offset") ?? undefined,
+          }),
+        );
+      }
+      if (path === "/api/agents/register" && method === "POST") {
+        return sendJson(res, 200, await registerAgent(pool, await readJson(req)));
+      }
+      if (path.startsWith("/api/agents/")) {
+        const rest = decodeURIComponent(path.slice("/api/agents/".length));
+        if (method === "POST" && rest.endsWith("/health")) {
+          const p = normalizeAgentPath(rest.slice(0, -"/health".length).replace(/^\/+/, ""));
+          const doc = await getAgent(pool, p);
+          if (!doc) return sendJson(res, 404, { detail: `agent not found: ${p}` });
+          return sendJson(res, 200, { ...doc, health_status: doc.health_status ?? "healthy", last_health_check: new Date().toISOString() });
+        }
+        const agentPath = normalizeAgentPath(rest.replace(/^\/+/, ""));
+        if (method === "GET") {
+          const doc = await getAgent(pool, agentPath);
+          if (!doc) return sendJson(res, 404, { detail: `agent not found: ${agentPath}` });
+          return sendJson(res, 200, doc);
+        }
+        if (method === "PUT") {
+          const existing = await getAgent(pool, agentPath);
+          if (!existing) return sendJson(res, 404, { detail: `agent not found: ${agentPath}` });
+          return sendJson(res, 200, await upsertAgent(pool, agentPath, await readJson(req)));
+        }
+        if (method === "DELETE") {
+          const r = await pool.query("delete from mcp_gateway.agents where path = $1", [agentPath]);
+          if (r.rowCount === 0) return sendJson(res, 404, { detail: `agent not found: ${agentPath}` });
+          return sendJson(res, 200, { deleted: true });
+        }
+      }
+
+      if (path === "/api/virtual-servers" && method === "GET") {
+        const rows = await listVirtualServers(pool);
+        return sendJson(res, 200, { virtual_servers: rows, total_count: rows.length });
+      }
+      if (path.startsWith("/api/virtual-servers/") && method === "GET") {
+        const name = decodeURIComponent(path.slice("/api/virtual-servers/".length));
+        const doc = await getVirtualServer(pool, name);
+        if (!doc) return sendJson(res, 404, { detail: `virtual server not found: ${name}` });
+        return sendJson(res, 200, doc);
+      }
+
+      // ── skills（GET 列表与 /content 走旧形状；写面保持新形状） ──
       if (path === "/api/skills") {
         if (method === "GET") {
-          const skills = await listSkills(pool);
-          return sendJson(res, 200, { skills, total: skills.length });
+          const legacy = await listSkillsLegacy(pool, {
+            limit: u.searchParams.get("limit") ?? undefined,
+            offset: u.searchParams.get("offset") ?? undefined,
+          });
+          return sendJson(res, 200, { ...legacy, total: legacy.total_count });
         }
         if (method === "POST") {
           const s = await upsertSkill(pool, await readJson(req));
@@ -234,11 +357,20 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         }
       }
       if (path.startsWith("/api/skills/")) {
-        const name = decodeURIComponent(path.slice("/api/skills/".length));
+        const rest = decodeURIComponent(path.slice("/api/skills/".length));
+        if (rest.endsWith("/content") && method === "GET") {
+          // 旧 registry 的 GET /api/skills/<name>/content → {content, source, path}
+          const name = rest.slice(0, -"/content".length).replace(/^skills\//, "");
+          const s = await getSkill(pool, name);
+          if (!s) return sendJson(res, 404, { detail: `Skill not found: /skills/${name}` });
+          return sendJson(res, 200, { content: s.content ?? "", source: "inline", path: `/skills/${name}` });
+        }
+        const name = rest;
         if (method === "GET") {
           const s = await getSkill(pool, name);
           if (!s) return sendJson(res, 404, { error: `未知 skill：${name}` });
-          return sendJson(res, 200, { skill: s });
+          // 新字段（content 等）全保留，再叠旧形状字段（path/id/is_enabled/…）
+          return sendJson(res, 200, { skill: { ...s, ...skillLegacyView(s) } });
         }
         if (method === "DELETE") {
           const deleted = await deleteSkill(pool, name);

@@ -139,6 +139,31 @@ CREATE TABLE IF NOT EXISTS ${SCHEMA}.bundles (
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- ── 旧 registry 兼容表（2026-12-24 退休过渡期；照见 src/compat.mjs） ──
+-- agents / legacy_virtual_servers 存旧文档原样（path = 旧 _id）；patch_keys 是
+-- 旧 wgk- 前缀 key 的 sha256 + status，鉴权用（见 auth.mjs patchKeyLookup）。
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.agents (
+  path       text PRIMARY KEY,
+  doc        jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.legacy_virtual_servers (
+  path       text PRIMARY KEY,
+  doc        jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.patch_keys (
+  key_hash   text PRIMARY KEY,
+  name       text,
+  username   text,
+  groups     text[] NOT NULL DEFAULT '{}',
+  status     text NOT NULL DEFAULT 'active',
+  doc        jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 `;
 
 /** 幂等建 schema + 三张表。并发安全：advisory lock 串行化（CREATE SCHEMA IF NOT EXISTS 会竞态）。 */

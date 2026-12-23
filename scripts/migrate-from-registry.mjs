@@ -18,7 +18,7 @@
 //
 // 用法：FD_GATEWAY_PG_URL=postgresql://... node scripts/migrate-from-registry.mjs [--dry-run] [--dir <path>]
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStore } from "../src/db.mjs";
@@ -156,6 +156,49 @@ function buildSkills(mongoSkills) {
   return { out, skipped };
 }
 
+// 旧 registry 兼容表（退休过渡期）：agents / legacy_virtual_servers / patch_keys。
+// 整文档原样入 jsonb，形状翻译在 src/compat.mjs；同 key 覆盖，幂等。
+async function migrateLegacyCompat(pool, dir, mongoAgents, virtualServers) {
+  let agents = 0;
+  for (const raw of mongoAgents) {
+    const { _id, ...rest } = raw;
+    const path = rest.path ?? _id;
+    if (!path) continue;
+    await pool.query(
+      `insert into mcp_gateway.agents (path, doc, updated_at) values ($1, $2::jsonb, now())
+       on conflict (path) do update set doc = excluded.doc, updated_at = now()`,
+      [path, JSON.stringify({ ...rest, path })],
+    );
+    agents += 1;
+  }
+  let legacyVirtualServers = 0;
+  for (const v of virtualServers) {
+    const path = v.path ?? v._id;
+    if (!path) continue;
+    await pool.query(
+      `insert into mcp_gateway.legacy_virtual_servers (path, doc, updated_at) values ($1, $2::jsonb, now())
+       on conflict (path) do update set doc = excluded.doc, updated_at = now()`,
+      [path, JSON.stringify({ ...v, path })],
+    );
+    legacyVirtualServers += 1;
+  }
+  let patchKeys = 0;
+  if (existsSync(join(dir, "patch-keys.mongo.json"))) {
+    for (const k of loadJson(dir, "patch-keys.mongo.json")) {
+      if (!k.key_hash) continue;
+      await pool.query(
+        `insert into mcp_gateway.patch_keys (key_hash, name, username, groups, status, doc, updated_at)
+         values ($1, $2, $3, $4, $5, $6::jsonb, now())
+         on conflict (key_hash) do update set name = excluded.name, username = excluded.username,
+           groups = excluded.groups, status = excluded.status, doc = excluded.doc, updated_at = now()`,
+        [k.key_hash, k.name ?? null, k.username ?? null, Array.isArray(k.groups) ? k.groups : [], k.status ?? "active", JSON.stringify(k)],
+      );
+      patchKeys += 1;
+    }
+  }
+  return { agents, legacyVirtualServers, patchKeys };
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const dryRun = argv.includes("--dry-run");
@@ -181,7 +224,7 @@ async function main() {
     servers: { total: servers.out.length, enabled: servers.out.filter((s) => s.enabled).length, skipped: servers.skipped },
     bundles: { total: bundles.out.length, skipped: bundles.skipped, dangling },
     skills: { total: skills.out.length, skipped: skills.skipped.length },
-    agents: { inSnapshot: mongoAgents.length, migrated: 0, note: "网关暂无 agents 表——未迁" },
+    agents: { inSnapshot: mongoAgents.length, migrated: "见 after.legacyCompat（compat.agents 表）" },
   };
 
   if (dryRun) {
@@ -198,10 +241,13 @@ async function main() {
     for (const b of bundles.out) await upsertBundle(pool, b);
     for (const k of skills.out) await upsertSkill(pool, k);
 
+    const legacyCompat = await migrateLegacyCompat(pool, dir, mongoAgents, virtualServers);
+
     const after = {
       servers: (await listServers(pool)).length,
       bundles: (await listBundles(pool)).length,
       skills: (await listSkills(pool)).length,
+      legacyCompat,
     };
     report.after = after;
     console.log(JSON.stringify(report, null, 2));

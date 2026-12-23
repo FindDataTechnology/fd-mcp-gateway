@@ -6,9 +6,11 @@
 //      read + call（兼容存量 M2M 客户端，它们没有 gateway:* scope）；写目录要
 //      scope `gateway:write`，admin 要 `gateway:admin` 或 Logto role `gateway-admin`。
 //   2. FD_GATEWAY_TOKEN 静态 token —— 全权（本地开发/运维兜底，constant-time 比较）。
-// 两者都没配 = open（只该在本地开发用，serve 启动时会打 warning 行）。
+//   3. 旧 registry 的 wgk- 前缀 patch key（sha256 → mcp_gateway.patch_keys）—— 退休
+//      过渡期兼容，只由 server.mjs 传 patchKeyLookup 时启用（见 compat.mjs）。
+// 都没配 = open（只该在本地开发用，serve 启动时会打 warning 行）。
 
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createLocalJWKSet, jwtVerify } from "jose";
 
 export const DEFAULT_LOGTO_AUDIENCES = "https://mcp.finddatatech.cloud/api,https://mcp.finddatatech.cloud";
@@ -109,9 +111,9 @@ function createJwksProvider({ jwksUrl, timeoutMs = 5000, ttlMs = 600_000, failCo
 }
 
 /**
- * @param {{token?: string, logto?: {issuer:string,jwksUrl:string,audiences:string[],ttlMs?:number,failCooldownMs?:number,timeoutMs?:number,minRefreshMs?:number}|null}} cfg
+ * @param {{token?: string, logto?: {issuer:string,jwksUrl:string,audiences:string[],ttlMs?:number,failCooldownMs?:number,timeoutMs?:number,minRefreshMs?:number}|null, patchKeyLookup?: ((keyHash:string)=>Promise<{name?:string,username?:string,groups?:string[]}|null>)|null}} cfg
  */
-export function createAuthenticator({ token = "", logto = null } = {}) {
+export function createAuthenticator({ token = "", logto = null, patchKeyLookup = null } = {}) {
   token = String(token ?? "").trim();
   const hasToken = token.length > 0;
   const hasLogto = Boolean(
@@ -139,6 +141,23 @@ export function createAuthenticator({ token = "", logto = null } = {}) {
 
     if (hasToken && safeEqual(bearer, token)) {
       return { ok: true, identity: { kind: "token", subject: "static-token", perms: new Set(ALL_PERMS), scopes: [] } };
+    }
+
+    // 旧 registry patch key（wgk- 前缀）：sha256 → patch_keys 表，status=active 才认
+    if (patchKeyLookup && bearer.startsWith("wgk-")) {
+      const row = await patchKeyLookup(createHash("sha256").update(bearer).digest("hex"));
+      if (row) {
+        return {
+          ok: true,
+          identity: {
+            kind: "patch_key",
+            subject: row.username || row.name || "patch-key",
+            scopes: Array.isArray(row.groups) ? row.groups : [],
+            perms: new Set(ALL_PERMS),
+          },
+        };
+      }
+      return { ok: false, error: "invalid_token", message: "invalid patch key" };
     }
 
     if (hasLogto && bearer.split(".").length === 3) {

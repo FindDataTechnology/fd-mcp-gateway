@@ -26,7 +26,8 @@ import {
   deleteBundle,
 } from "./catalog.mjs";
 import { createGatewayServer } from "./server.mjs";
-import { authenticatorFromEnv } from "./auth.mjs";
+import { authConfigFromEnv, createAuthenticator } from "./auth.mjs";
+import { patchKeyLookupFromPool } from "./compat.mjs";
 
 function parseArgs(argv) {
   const pos = [];
@@ -142,7 +143,8 @@ async function main() {
     const port = Number(flags.port ?? process.env.FD_GATEWAY_PORT ?? 7391);
     const host = String(flags.host ?? process.env.FD_GATEWAY_HOST ?? "127.0.0.1");
     const pool = await openStore();
-    const auth = authenticatorFromEnv();
+    // 和 createGatewayServer 里的默认建法一致：env 给 Logto/静态 token，再挂 wgk- patch key 查询
+    const auth = createAuthenticator({ ...authConfigFromEnv(process.env), patchKeyLookup: patchKeyLookupFromPool(pool) });
     const server = createGatewayServer({ pool, auth });
     await new Promise((resolve, reject) => {
       server.once("error", reject);

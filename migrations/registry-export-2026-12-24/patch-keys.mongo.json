@@ -1,0 +1,1142 @@
+[
+ {
+  "_id": {
+   "$oid": "6ac33e0d7dc9ad089a4dda53"
+  },
+  "key_id": "1f63845d7e7641c88f53406199b5c943",
+  "key_hash": "d9883ee86a1bd5341fb3fa690eae5ff55588cc157deb74a38db8e1ab31fc8c41",
+  "key_prefix": "wgk-XovQx-9t",
+  "name": "fd-5.1-e2e",
+  "username": "aloadtree",
+  "email": "aloadtree@gmail.com",
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T06:05:01.133Z"
+  },
+  "last_used_at": null,
+  "revoked_at": {
+   "$date": "2026-10-05T06:05:32.450Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac33e2c7dc9ad089a4ddc1f"
+  },
+  "key_id": "82194a9718a74f9ab4b6b8fd4e854b96",
+  "key_hash": "0357039c6d0a16ab8660e60e953258d82d5de79c1c41dc95075bee6ad2f57b34",
+  "key_prefix": "wgk-jXtRX_vm",
+  "name": "fd-5.1-e2e-b",
+  "username": "aloadtree",
+  "email": "aloadtree@gmail.com",
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T06:05:32.576Z"
+  },
+  "last_used_at": null,
+  "revoked_at": {
+   "$date": "2026-10-05T06:05:33.109Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac33e5f7dc9ad089a4dde5c"
+  },
+  "key_id": "39358a2285b24307a6d0868895d28bf2",
+  "key_hash": "8c885eb085df7b4bb110e150afefd865a178b00e9da15fcc50a93c516e50ffed",
+  "key_prefix": "wgk-InU14PRH",
+  "name": "fd-5.1-revoke-probe",
+  "username": "aloadtree",
+  "email": "aloadtree@gmail.com",
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T06:06:23.198Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-05T06:06:23.433Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-05T06:06:38.451Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac344187dc9ad089a4e1cf0"
+  },
+  "key_id": "60297e7c5428414f95407ab6e7f7c430",
+  "key_hash": "c090c1d770b500299769b47bb0551024765d20f335264897136ac3530bc98714",
+  "key_prefix": "wgk-obXZkdAf",
+  "name": "fd-preflight-probe",
+  "username": "aloadtree",
+  "email": "aloadtree@gmail.com",
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T06:30:48.523Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-05T06:56:07.646Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-05T06:56:09.490Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac355cc7dc9ad089a4ede89"
+  },
+  "key_id": "9aad72e66fa04aef9166d1ddf16f6743",
+  "key_hash": "76dd6defb616434aff72d71d084a1e1dd61843708904b166d9f6b8c59a397de0",
+  "key_prefix": "wgk-goPUszBM",
+  "name": "wire-demo-customer",
+  "username": "lawbenchtestadmin",
+  "email": "lawbench-test-admin@findmail.com",
+  "groups": [],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T07:46:20.502Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-05T07:46:35.492Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-05T07:49:41.268Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac356957dc9ad089a4ee7cb"
+  },
+  "key_id": "d55e9fc58f49468699b2bab52540b773",
+  "key_hash": "415b430e85d12fcc0c3539b3577d53f78bd9dedd949256db35c02d90df388d10",
+  "key_prefix": "wgk-H5GGS3sk",
+  "name": "wire-demo-customer-v2",
+  "username": "lawbenchtestadmin",
+  "email": "lawbench-test-admin@findmail.com",
+  "groups": [
+   "wire-customers"
+  ],
+  "provider": "oauth2",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-05T07:49:41.723Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-05T08:23:31.816Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-05T08:46:29.783Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac363e5b6272464aa94fe94"
+  },
+  "key_id": "e73edf51946e47d1af52d3114fe32a06",
+  "key_hash": "22712e37c748fbeb60dfc86f9b6182a45d384da58a51b36e3d051ec391af4a86",
+  "key_prefix": "wgk-ibQiP94R",
+  "name": "wire-demo-customer-v3",
+  "username": "lawbenchtestadmin",
+  "email": "lawbench-test-admin@findmail.com",
+  "groups": [
+   "wire-customers"
+  ],
+  "provider": "oauth2",
+  "egress_user": "c9whx1ibphb0",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-05T08:46:29.884Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-05T10:31:50.400Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac36e79e526214eb9ddb025"
+  },
+  "key_id": "2efe7021ea08415ba827a367b9b4b27e",
+  "key_hash": "a5646b912ae909c15713c6d48388b89d3f7a0eb75503eb0262ac34f4317248fd",
+  "key_prefix": "wgk-Qb01PgSs",
+  "name": "lex-demo-machine-key",
+  "username": "lexdemocustomer",
+  "email": "lex-demo@findmail.com",
+  "groups": [
+   "lex-customers"
+  ],
+  "provider": "oauth2",
+  "egress_user": "8tajhoprelg0",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-05T09:31:37.786Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-13T08:24:37.481Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac379b7e526214eb9de3818"
+  },
+  "key_id": "11804cc00fd54bc88e5ca63debf88a69",
+  "key_hash": "6fe998a9c872fa44abe8750bac9d6baf69f0c888406ece0d690ed1eb52b87266",
+  "key_prefix": "wgk-AFUK33Zr",
+  "name": "lex-console-demo-key",
+  "username": "8tajhoprelg0",
+  "email": null,
+  "groups": [],
+  "provider": "logto",
+  "egress_user": "8tajhoprelg0",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-05T10:19:35.958Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-06T21:49:42.365Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac37d2ae526214eb9de61e8"
+  },
+  "key_id": "3ac8c3126c364952aea21e4b69c38f59",
+  "key_hash": "e843d7db8e3fade8ad611c03c70689552ef070bbf05a851ae5bfae704750106f",
+  "key_prefix": "wgk-Z96dSDl8",
+  "name": "lex-console-verify-2",
+  "username": "8tajhoprelg0",
+  "email": null,
+  "groups": [
+   "lex-customers"
+  ],
+  "provider": "logto",
+  "egress_user": "8tajhoprelg0",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-05T10:34:18.127Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac4e204b948e70822ae25bb"
+  },
+  "key_id": "7b4b32f02cfd4c4aa7857f8cde6c5374",
+  "key_hash": "bee0a75e54a9cc3f60b758f4ddec3d6c3665deba94c17050a983ecebe5269dcf",
+  "key_prefix": "wgk-YEHSf4fK",
+  "name": "facet-demo-key",
+  "username": "facetdemocustomer",
+  "email": "facet-demo@findmail.com",
+  "groups": [
+   "facet-customers"
+  ],
+  "provider": "logto",
+  "egress_user": "3ca6oto1v37t",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-06T11:56:52.750Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-06T11:58:53.508Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac53bc2b948e70822b29c22"
+  },
+  "key_id": "31ecf2b9ab954c358c7a82b4bf721443",
+  "key_hash": "b0fc1560ed88e7e23df5d2768e1ee9a9239a39cb48f54def4a615836fce82da3",
+  "key_prefix": "wgk-M8d__Fpp",
+  "name": "platform-demo-key",
+  "username": "registry-provisioner",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "static",
+  "egress_user": "registry-provisioner",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-06T18:19:46.405Z"
+  },
+  "last_used_at": null,
+  "revoked_at": {
+   "$date": "2026-10-06T18:20:11.077Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac53bdbb948e70822b29d74"
+  },
+  "key_id": "601291f99b134327995f50a711b9b7e9",
+  "key_hash": "e921b82af659613b97615777a8888436f667967361db27685075d3c38608aaa3",
+  "key_prefix": "wgk-0UFHeNnX",
+  "name": "platform-demo-key",
+  "username": "registry-provisioner",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "static",
+  "egress_user": "registry-provisioner",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-06T18:20:11.135Z"
+  },
+  "last_used_at": null,
+  "revoked_at": {
+   "$date": "2026-10-06T18:21:08.675Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac53c14b948e70822b2a062"
+  },
+  "key_id": "80307a1f32434ca08280b53f6c15ca12",
+  "key_hash": "a7ff15869af6b3082fcacc5c4b8ed45e0f28396f3460b154f4dd594f05097935",
+  "key_prefix": "wgk-CGm2WO0W",
+  "name": "platform-demo-key",
+  "username": "platform-test@findmail.com",
+  "email": null,
+  "groups": [
+   "facet-customers",
+   "analysts",
+   "legal"
+  ],
+  "provider": "logto",
+  "egress_user": "platform-test@findmail.com",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-06T18:21:08.724Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-03T23:24:31.999Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac5e4d24fecebe708098fc4"
+  },
+  "key_id": "a0ca551717eb40aa8ee728e120517288",
+  "key_hash": "64fb9b92eac8ad8fc4236545ac79a9c769d8eada12a86d5a505c86b01975d126",
+  "key_prefix": "wgk-6uudIL6R",
+  "name": "wire-api-platform",
+  "username": "wire-platform-service",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-07T06:21:06.618Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-23T05:41:41.421Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac5e4d24fecebe708098fc6"
+  },
+  "key_id": "df6dedc591c1458a830a98fe60a0cd88",
+  "key_hash": "d30d71ee7ec8b36fe5aeb6e4c07fd2b461de0163c7f45083519ce19293660014",
+  "key_prefix": "wgk-Z7plmQbE",
+  "name": "cell-manager-registry",
+  "username": "wire-platform-service",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-07T06:21:06.871Z"
+  },
+  "last_used_at": {
+   "$date": "2026-12-10T20:36:57.462Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac749b86fdc3d68ab5ef0f2"
+  },
+  "key_id": "22b5b50e5b464ddc82e81fc5865208a2",
+  "key_hash": "ad307c45654e29b805dbdf7b1cdcde800964fecd1d888088449f5f88b7ab6229",
+  "key_prefix": "wgk-7mj0FujI",
+  "name": "eco-walkthrough-verify",
+  "username": "eco_walkthrough_01",
+  "email": null,
+  "groups": [],
+  "provider": "internal",
+  "egress_user": "eco_walkthrough_01",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-08T07:43:52.279Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-08T11:43:10.102Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac749d16fdc3d68ab5ef20b"
+  },
+  "key_id": "78800705a9b449c495a8aa53abf96271",
+  "key_hash": "376cf6b3caa50b943846d3d286bf38cb37341aef4d9328928938e471b9652bfc",
+  "key_prefix": "wgk-FGJ1DC4_",
+  "name": "eco-walkthrough-logto",
+  "username": "eco_walkthrough_01",
+  "email": null,
+  "groups": [],
+  "provider": "logto",
+  "egress_user": "eco_walkthrough_01",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-08T07:44:17.242Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-08T11:13:53.794Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac785786ae32bec8a29ad1b"
+  },
+  "key_id": "656d6ae401654ff9beba296808783460",
+  "key_hash": "9199fe522d5676502105f01b224ebb7ba3468b3bf98f0d32d60f6497243834d5",
+  "key_prefix": "wgk-0XwR6Q5K",
+  "name": "drillcust001-customer-track",
+  "username": "drillcust001",
+  "email": null,
+  "groups": [
+   "wire-customers",
+   "wire-cust-drillcust001"
+  ],
+  "provider": "oauth2",
+  "egress_user": "drillcust001",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-08T11:58:48.985Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-15T00:23:53.472Z"
+  },
+  "revoked_at": {
+   "$date": "2026-11-05T12:54:31.052Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac78d560bce61a9efcecb75"
+  },
+  "key_id": "ac9eab2154ff46079a58be25ee3ed670",
+  "key_hash": "acc84c6d5c7161bb2fe82f57e2d578483c62039da0314ee77bf0ee3b67033cf2",
+  "key_prefix": "wgk-vQmnS0vu",
+  "name": "eco-metering-verify",
+  "username": "lawbenchtestadmin",
+  "email": null,
+  "groups": [
+   "wire-customers"
+  ],
+  "provider": "internal",
+  "egress_user": "c9whx1ibphb0",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-08T12:32:22.885Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-08T14:07:57.667Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac79abaede303e1f754f45f"
+  },
+  "key_id": "9d008c9196ab489d9b753a40a2d2d34d",
+  "key_hash": "72cf990ea71016a7bc77064792086d83ad5063465d9658935c1d72e19d42d607",
+  "key_prefix": "wgk-Z2R9W8OZ",
+  "name": "unmapped-probe-20261008",
+  "username": "probe-unmapped",
+  "email": null,
+  "groups": [
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-08T13:29:30.975Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-08T13:32:11.936Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-08T13:32:26.035Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac7fce360fa10767e44467a"
+  },
+  "key_id": "9f63f05676ec4f54becf5be80bb0c35e",
+  "key_hash": "d05de0b97ad8f2a33378c27501b58a07a081cd771921581a8b13db7b56e75a3e",
+  "key_prefix": "wgk-ZBt2RR_t",
+  "name": "acme001-customer-track",
+  "username": "acme001",
+  "email": null,
+  "groups": [
+   "wire-cust-acme001",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-08T20:28:19.564Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-08T20:29:47.674Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-08T20:30:37.974Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac881004bf9452d1f791b42"
+  },
+  "key_id": "2133d19e4dff46bfa1afc5f7dc84d6ae",
+  "key_hash": "928c77ef367ad6323b019f9714ec6b5929814c1fa4e5274fef80faa32d32b884",
+  "key_prefix": "wgk-sADkoH-K",
+  "name": "e2e001-customer-track",
+  "username": "e2e001",
+  "email": null,
+  "groups": [
+   "wire-cust-e2e001",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-09T05:52:00.541Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T05:52:42.209Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-09T05:52:49.559Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac891424bf9452d1f7a21dc"
+  },
+  "key_id": "30ebc6213220444682d0a761b7e54405",
+  "key_hash": "7dc00451b19996a616020f2c9d41dfb027b8392ef3049932f545b2b9924a777b",
+  "key_prefix": "wgk-xyqeQ304",
+  "name": "wanxing-facade-agent-forwarding",
+  "username": "facet-bridge",
+  "email": null,
+  "groups": [
+   "registry-admins"
+  ],
+  "provider": "network-trusted",
+  "egress_user": "facet-bridge",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T07:01:22.612Z"
+  },
+  "last_used_at": {
+   "$date": "2026-12-18T18:00:43.341Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac90eb64bf9452d1f81e3cb"
+  },
+  "key_id": "e766db2883e444c39de25388faae912a",
+  "key_hash": "9ed96eea1495bb4de2d2b4b73b01a95fdf18e3c1b65a8c75983e707a7554909f",
+  "key_prefix": "wgk-KLzCKFEk",
+  "name": "c1-customer-track",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-10-09T15:56:38.937Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T16:11:33.175Z"
+  },
+  "revoked_at": {
+   "$date": "2026-10-09T16:11:51.064Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ac913f04bf9452d1f8237b1"
+  },
+  "key_id": "2261b00dd2814d38a85d34a14a2a2dd8",
+  "key_hash": "3e6776a39a4de03bb4756777cacd6792393b70d4e6fbddde9bbee48ffe7c4993",
+  "key_prefix": "wgk-V82VU9er",
+  "name": "docstudio-e2e-2",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T16:18:56.870Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T16:18:57.155Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac926084bf9452d1f834b20"
+  },
+  "key_id": "0a0c3cd86b704684a7b4b451dd1efb36",
+  "key_hash": "efced760e209893c30a103e4b93ceaf22a323dde2ab7380b9383889b9efe0c3d",
+  "key_prefix": "wgk--JDwqkUm",
+  "name": "docstudio-gate-drill",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T17:36:08.866Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T17:36:09.112Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac926294bf9452d1f834cf1"
+  },
+  "key_id": "c8af8ab33a754bdcbe4fa2067c9b8f43",
+  "key_hash": "33b3fe5296a8c84dac04cb0ae83d7fa816e674309776d67e888d547ff5a74e53",
+  "key_prefix": "wgk-PRtztwp5",
+  "name": "docstudio-free-zero",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T17:36:41.625Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T17:36:41.870Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac926324bf9452d1f834d38"
+  },
+  "key_id": "03ba78e6a55142eeb62314c36edce73c",
+  "key_hash": "f52857b2ed0920f38654fe6493ec438c230f3617915d58372e054a7d4dcf6bf0",
+  "key_prefix": "wgk-z7TJiBZY",
+  "name": "docstudio-free-zero2",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T17:36:50.367Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T17:36:50.590Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac926984bf9452d1f835350"
+  },
+  "key_id": "25fbfd248a794ebdaf0e119d05799c16",
+  "key_hash": "933f444cc77856b9f3091d99556f0d3f86a03a5795b14e36b51c29d518a2082d",
+  "key_prefix": "wgk-ZaHSLxhw",
+  "name": "docstudio-free-zero3",
+  "username": "r80b1gx744mq",
+  "email": null,
+  "groups": [
+   "wire-cust-c1",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T17:38:32.745Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-09T17:38:32.973Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac9536f4bf9452d1f860014"
+  },
+  "key_id": "dfac7bd1bca341bc8624b65b044e1559",
+  "key_hash": "d6c31095da004b62317e3359f1855c922773e087b7ea5c0f19e2c1046ad3bfe8",
+  "key_prefix": "wgk-lOrdmLcs",
+  "name": "c4-customer-track",
+  "username": "7jbveavwyk1x",
+  "email": null,
+  "groups": [
+   "wire-cust-c4",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T20:49:51.026Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ac9564d4bf9452d1f862dba"
+  },
+  "key_id": "1993cb989ebb4b45b01a57c97c44319a",
+  "key_hash": "0806159161ac3fde773b67e208e25e01bd6491bf71a5bbe613e83e7bb46df433",
+  "key_prefix": "wgk-6bGFXkxT",
+  "name": "c5-customer-track",
+  "username": "pih8r05mwh8w",
+  "email": null,
+  "groups": [
+   "wire-cust-c5",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-09T21:02:05.659Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6accf0749e3c21279aa85b41"
+  },
+  "key_id": "950aa6bf9b3a4b6483ac6af6a978816d",
+  "key_hash": "60c4ab8bd57741de4c6c31a2e1dc4bff429031e48208f455fd69aa1d18d689cc",
+  "key_prefix": "wgk--n6Ecf1k",
+  "name": "facet-cli-walkthrough",
+  "username": "platformtest",
+  "email": "platform-test@findmail.com",
+  "groups": [
+   "community",
+   "paas-agent-callers"
+  ],
+  "provider": "oauth2",
+  "egress_user": "7jbveavwyk1x",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-12T14:36:36.437Z"
+  },
+  "last_used_at": {
+   "$date": "2026-12-23T16:47:10.012Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6acdfb445ffbea32391f55fd"
+  },
+  "key_id": "8aac3d2b992d4201bb4acd356ed19906",
+  "key_hash": "7ed0b5a20fefa8083c9b4b277de3ea2fd91bfee0cefcd39fe7cf9788e6057f3f",
+  "key_prefix": "wgk-G-xCGUXx",
+  "name": "c6-customer-track",
+  "username": "kgrabrbuiloj",
+  "email": null,
+  "groups": [
+   "wire-cust-c6",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-13T09:35:00.952Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6acdfbce5ffbea32391f5fa7"
+  },
+  "key_id": "3883edb7a80a4b409b0bfd61d59e51cf",
+  "key_hash": "1a83c57dcff245693c12f49bf185a86d08c0e72afa5ce9a46bde64a554941553",
+  "key_prefix": "wgk-M1gOy7EX",
+  "name": "c7-customer-track",
+  "username": "afg2vmy6ike4",
+  "email": null,
+  "groups": [
+   "wire-cust-c7",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-13T09:37:18.296Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6acdfc105ffbea32391f643f"
+  },
+  "key_id": "efeea60fd62b43e0b72ea0dc9a099eb0",
+  "key_hash": "fabf2c67c0f9d395e87f617252a49f147ce311e8fe7f55edcdd186cff6fb6b97",
+  "key_prefix": "wgk-KsHYNXEs",
+  "name": "c8-customer-track",
+  "username": "s0du0a5n1c2p",
+  "email": null,
+  "groups": [
+   "wire-cust-c8",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-13T09:38:24.060Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ace01325ffbea32391fc060"
+  },
+  "key_id": "eed84c777122444ea5b96cbb97ad3055",
+  "key_hash": "1ccdde490aa04f4e419d090fa8e88a713c92035e7ead09b7ea31553cc6837ffa",
+  "key_prefix": "wgk-5R581Q7Z",
+  "name": "lextrial-demo-key-5",
+  "username": "lxtr1al00001",
+  "email": null,
+  "groups": [
+   "lex-customers",
+   "legal"
+  ],
+  "provider": "oauth2",
+  "egress_user": "lxtr1al00001",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-13T10:00:18.397Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-24T05:06:01.688Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ad0ba604a8b5e4858c1d4b9"
+  },
+  "key_id": "3b620b138cf3400290233294852ade97",
+  "key_hash": "64cfc1d8ada40e28ab6cf9e89f1305bf36562b66659f047048d9a2264b4a1520",
+  "key_prefix": "wgk-x50LSw88",
+  "name": "c10-customer-track",
+  "username": "3zb33k3vjfg8",
+  "email": null,
+  "groups": [
+   "wire-cust-c10",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-15T11:34:56.602Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ad0c9734a8b5e4858c33870"
+  },
+  "key_id": "5647a3b6a7944b5888db1d48698ad3f3",
+  "key_hash": "59008e47f3bf584885fbf01e98ee788b5e83508e7a18c90b0cbe2a7b2cc4fdc6",
+  "key_prefix": "wgk-NmZwZXSh",
+  "name": "c11-customer-track",
+  "username": "nxintrial001",
+  "email": null,
+  "groups": [
+   "wire-cust-c11",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-15T12:39:15.440Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ad6622fcd12ba408c1931df"
+  },
+  "key_id": "e3eb1e73b8a74180a900686f38288270",
+  "key_hash": "a800477ab1eee8e563b5de748fc141472b5eef13adef0dbb346f74bc22da6371",
+  "key_prefix": "wgk-SDFJ1YWj",
+  "name": "c12-customer-track",
+  "username": "l2507hhek1hh",
+  "email": null,
+  "groups": [
+   "wire-cust-c12",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-19T18:32:15.223Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ad90c79cd12ba408c5f80a9"
+  },
+  "key_id": "59c55351116b4f4ebc7a2cd1f9650e08",
+  "key_hash": "5e68cf9885c2f9809ca5e549b0e9d700f4207620be9568962bd03ed96e1f0433",
+  "key_prefix": "wgk-EG0m7noT",
+  "name": "wanxing agent-runner serving MCP+registry",
+  "username": "wanxing-agent-runner",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "oauth2",
+  "egress_user": "wanxing-agent-runner",
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-21T19:03:21.723Z"
+  },
+  "last_used_at": {
+   "$date": "2026-12-23T22:37:19.802Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6add00b88195ca2cf3950ad6"
+  },
+  "key_id": "2384cc7f8c9b41289fbd3d65d06d6c3b",
+  "key_hash": "3f33d1c3992762936d9ac00db3c4e9ed39cbbe39f8871fbf5d9e420e3cc33843",
+  "key_prefix": "wgk-fz23PdlR",
+  "name": "c14-customer-track",
+  "username": "p2walk1025ab",
+  "email": null,
+  "groups": [
+   "wire-cust-c14",
+   "wire-customers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-24T19:02:16.476Z"
+  },
+  "last_used_at": null,
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ade519e664ea90a4462c521"
+  },
+  "key_id": "ba73b57d1e734001870c009c02eabaa2",
+  "key_hash": "630b536af51265f870a6164190d47a572d8665e0262a1c80f5a474792d736bc8",
+  "key_prefix": "wgk-7yiO_XbD",
+  "name": "k4-aloadtree-caller",
+  "username": "aloadtree",
+  "email": null,
+  "groups": [
+   "community",
+   "paas-agent-callers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-25T18:59:42.976Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-25T22:51:24.535Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6ade56a2664ea90a446357f0"
+  },
+  "key_id": "ec86c38a30454df8b306c39f5777ad73",
+  "key_hash": "f29ffa2ab5856187f5e579e421679f611a2360bae0329efe8e6338fa17f628fc",
+  "key_prefix": "wgk-7DXUAoj8",
+  "name": "k4-p2-caller",
+  "username": "p2walk1025",
+  "email": null,
+  "groups": [
+   "community",
+   "paas-agent-callers"
+  ],
+  "provider": null,
+  "egress_user": null,
+  "status": "active",
+  "created_at": {
+   "$date": "2026-10-25T19:21:06.037Z"
+  },
+  "last_used_at": {
+   "$date": "2026-10-25T19:36:46.418Z"
+  },
+  "revoked_at": null
+ },
+ {
+  "_id": {
+   "$oid": "6af69e9e9e241a4fe02afdae"
+  },
+  "key_id": "b37bb32c2f0d4c59a6b9433a6c989326",
+  "key_hash": "42d716c5c8c187504bdff28c5413b08ea609ef1cc43ccb67985c2d3241565afd",
+  "key_prefix": "wgk-K3dBbhmy",
+  "name": "zcode-verify-zhesi-86",
+  "username": "ops-cli",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "static-token",
+  "egress_user": "ops-cli",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-11-13T05:22:38.249Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-13T05:23:39.691Z"
+  },
+  "revoked_at": {
+   "$date": "2026-11-13T05:23:52.171Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6af6b5759e241a4fe02dd7fe"
+  },
+  "key_id": "103a11c6557947eca05ecaa9f64ec748",
+  "key_hash": "80d6e1088cb175b37cd55dd390d0fdd771c25996bb8d463c498b2859f0ddc6bc",
+  "key_prefix": "wgk-sdhcnNKw",
+  "name": "zcode-verify-erp-85",
+  "username": "ops-cli",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "static-token",
+  "egress_user": "ops-cli",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-11-13T07:00:05.143Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-13T07:00:26.756Z"
+  },
+  "revoked_at": {
+   "$date": "2026-11-13T07:00:53.083Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6af6b84d9e241a4fe02e3308"
+  },
+  "key_id": "310f3babd9664c57b212c31cdb52cf80",
+  "key_hash": "a15f5ab62d1abe810622973102e56b6d906a310a223debef4e0298c4b8af340d",
+  "key_prefix": "wgk-qSep2fYY",
+  "name": "zcode-recheck-erp-85",
+  "username": "ops-cli",
+  "email": null,
+  "groups": [
+   "mcp-registry-admin"
+  ],
+  "provider": "static-token",
+  "egress_user": "ops-cli",
+  "status": "revoked",
+  "created_at": {
+   "$date": "2026-11-13T07:12:13.326Z"
+  },
+  "last_used_at": {
+   "$date": "2026-11-13T07:12:18.551Z"
+  },
+  "revoked_at": {
+   "$date": "2026-11-13T07:12:33.345Z"
+  }
+ }
+]

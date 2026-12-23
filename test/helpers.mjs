@@ -8,7 +8,7 @@ export const TEST_PG_URL = process.env.FD_GATEWAY_TEST_PG_URL || "postgresql://l
 export async function freshPool() {
   const pool = await openStore(TEST_PG_URL);
   await pool.query(
-    "truncate mcp_gateway.servers, mcp_gateway.skills, mcp_gateway.calls, mcp_gateway.contracts, mcp_gateway.contract_versions, mcp_gateway.contract_pins, mcp_gateway.bundles restart identity cascade",
+    "truncate mcp_gateway.servers, mcp_gateway.skills, mcp_gateway.calls, mcp_gateway.contracts, mcp_gateway.contract_versions, mcp_gateway.contract_pins, mcp_gateway.bundles, mcp_gateway.agents, mcp_gateway.legacy_virtual_servers, mcp_gateway.patch_keys restart identity cascade",
   );
   return pool;
 }
