@@ -1,0 +1,20 @@
+# 共享实现见 FindDataTechnology/fd-ci（openspec: extract-shared-ci-workflow）。
+# 本文件只声明「出什么镜像」，构建逻辑不在这里。
+#
+# 镜像去向：hkccr.ccs.tencentyun.com/finddata/fd-mcp-gateway:sha-<7>，
+# 由 tcr-relay 回灌 ccr.ccs.tencentyun.com/finddata/fd-mcp-gateway:sha-<7>，
+# 清单 all-services/prod/fd-mcp-gateway.yaml（fd-infra-deploy）引用的是 ccr 那一份。
+name: image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-push:
+    uses: FindDataTechnology/fd-ci/.github/workflows/image-build.yml@main
+    secrets: inherit
+    with:
+      image: fd-mcp-gateway
+      namespace: finddata

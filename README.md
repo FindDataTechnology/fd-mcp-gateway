@@ -209,6 +209,13 @@ npm test   # node --test，串行
 - 网关进程 RSS ≈ **50 MB**（serve 空载 51.3 MB；注册 1 个 stdio server 并调用后 50.9 MB）
 - `node_modules` 832K / 14 包
 
+## 部署（云端）
+
+- 镜像：`.github/workflows/image.yml` → `fd-ci/image-build.yml`（`hkccr.ccs.tencentyun.com/finddata/fd-mcp-gateway:sha-<7>`，tcr-relay 回灌 `ccr.ccs.tencentyun.com/finddata/fd-mcp-gateway:sha-<7>`）。`Dockerfile` 只拷 `src/` + 生产依赖，`CMD node src/cli.mjs serve`，`FD_GATEWAY_HOST=0.0.0.0`。
+- 清单：`fd-infra-deploy` 的 `all-services/prod/fd-mcp-gateway.yaml`（`fd-prod` ns，`all-services-prod` Argo app 自动同步）。库位：cheap 集群共享 PG `postgres.postgres.svc.cluster.local:5432`，database `fd_mcp_gateway`、role `fd_gateway`。
+- 凭据：`fd-prod/fd-mcp-gateway-pg-env` 的 `FD_GATEWAY_PG_URL`（带外 Secret，不进 git）；`FD_GATEWAY_LOGTO_ENDPOINT=https://auth.finddatatech.cloud` 在清单里。
+- 探针：`GET /health`（始终开放，不鉴权）；单副本 `Recreate`、`runAsNonRoot`。
+
 ## 非目标
 
 - 不做 OAuth（有 token 就够）

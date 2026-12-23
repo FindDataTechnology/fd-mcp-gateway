@@ -1,0 +1,42 @@
+# 内核的约束层不可 mock：schema、digest 升版、pin、bundle 白名单都是真 PostgreSQL
+# 行为，所以 CI 起一个真 Postgres service（与 fd-erp-ledger-mcp/gates.yml 同形态）。
+#
+# 本地等价跑法（默认连 postgresql://localhost:5432/fd_mcp_gateway_test）：
+#   npm test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fd_mcp_gateway_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FD_GATEWAY_TEST_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/fd_mcp_gateway_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test suite（真 Postgres）
+        run: npm test
