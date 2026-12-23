@@ -43,7 +43,47 @@ calls(
   tool text not null,
   ok boolean not null,
   duration_ms integer not null,
-  error text
+  error text,
+  subject text
+)
+
+contracts(
+  name text primary key,            -- ^[a-z0-9][a-z0-9._:-]*$（≤200，不含 "/"）
+  kind text not null default 'doc', -- ^[a-z][a-z0-9_-]*$
+  description text not null default '',
+  version text not null,            -- head 版本号（整数串），从 '1' 起
+  digest text not null,             -- sha256(body) hex
+  body text not null,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+)
+
+contract_versions(
+  id bigserial primary key,
+  name text not null references contracts(name) on delete cascade,
+  version text not null, digest text not null, body text not null,
+  created_at timestamptz not null default now(),
+  unique (name, version)
+)
+
+contract_pins(
+  contract text not null references contracts(name) on delete cascade,
+  consumer text not null,           -- 消费方名字（如 fd-wire / 某个 agent 实例）
+  version text not null, digest text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (contract, consumer)
+)
+
+bundles(                            -- ≡ virtual server
+  name text primary key,            -- 同 server 规则（不含 "__"）
+  description text not null default '',
+  servers text[] not null,          -- 成员 server 名
+  tools jsonb,                      -- null = 全放行；{server:[tool,...]} = 给了的 server 按白名单
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 )
 ```
 
@@ -58,6 +98,9 @@ calls(
 - `tools/call` 按前缀找 server：找不到 → JSON-RPC error `-32602`（invalid params，消息里点名 server）。
   后端返回 `isError: true` 的 MCP 结果原样透传（那是工具级结果，不是协议错误）。
 - 单 server 端点 `POST /mcp/<server>` 工具名不加前缀、也不接受前缀（直通，给「我知道我要哪个 server」的客户端）。
+- bundle 端点 `POST /mcp/bundle/<name>`：只聚合 bundle 里的 server，`tools/list` 经 `bundleAllows` 过滤；
+  `tools/call` 先过白名单（不过 → `-32602` 并写审计）；未知/停用 bundle → `-32602`；
+  `serverInfo.name = fd-mcp-gateway:bundle:<name>`；缺失/停用的成员 server 走 `_errors` 不拖垮整表。
 
 ## D4 — 传输
 
@@ -100,7 +143,7 @@ calls(
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| GET | `/health` | `{ok:true, servers:n, skills:m, version}`（不鉴权） |
+| GET | `/health` | `{ok:true, servers:n, skills:m, contracts:k, bundles:b, version}`（不鉴权） |
 | GET | `/.well-known/oauth-protected-resource` | RFC 9728 元数据（不鉴权） |
 | POST | `/mcp` | MCP 聚合端点（Streamable HTTP） |
 | POST | `/mcp/<server>` | MCP 单 server 端点 |
@@ -111,6 +154,27 @@ calls(
 | POST | `/api/skills` | 新增/upsert |
 | GET/DELETE | `/api/skills/<name>` | 读 / 删 |
 | GET | `/api/calls?limit=50` | 最近调用（默认 50，上限 500） |
+| GET/POST | `/api/contracts` | 列表（不带 body）/ upsert 契约（`changed ? 201 : 200`） |
+| GET/DELETE | `/api/contracts/<name>` | 读（`?version=N` 指定版本；`?consumer=<c>` 按 pin 解析）/ 删（级联 versions+pins） |
+| GET | `/api/contracts/<name>/versions` | 版本历史（新→旧） |
+| GET | `/api/contracts/<name>/pins` | pin 列表（带 `behind`） |
+| PUT/DELETE | `/api/contracts/<name>/pins/<consumer>` | 钉版本（body 可省 `{version}`，省略=head）/ 解 pin |
+| GET/POST | `/api/bundles` | 列表 / upsert bundle |
+| GET/PATCH/DELETE | `/api/bundles/<name>` | 读 / 局部改 / 删 |
+
+## D9 — 统一能力目录：contracts + bundles（2026-12-24 追加）
+
+每项能力三件套：`mcp`（servers，怎么调）/ `skill`（怎么用）/ `contract`（守什么规矩）。
+contract 的存储模型：
+
+- **版本由 digest 驱动**：`digest = sha256(body)`。upsert 时正文没变 → 不升版、只更新 kind/description/tags；
+  变了 → `version = max+1` 并 append `contract_versions` 一行留旧版。所以「改描述」不制造无意义版本。
+- **消费方 pin**：`contract_pins(contract, consumer)` 记住某消费方钉住的 version+digest；
+  读时 `GET /api/contracts/<name>?consumer=<c>`：有 pin 回钉住那版（`pinned:true`），无 pin 回 head（`pinned:false`）。
+  `GET .../pins` 的 `behind` = 钉住版本 ≠ head，用来发现「该升级了」的消费方。
+- **平台只做存 / 发 / 记**：不解析契约正文、不做校验器、不做渲染；怎么守规矩是消费方/agent 的事。
+- **bundle ≡ virtual server**：成员 `servers[]` + 可选 `tools` 白名单；`tools=null` 或没给某 server 条目 = 全放行。
+- 契约名不允许 `/`（`^[a-z0-9][a-z0-9._:-]*$`）——路径按 `/` 切段解析，免得编码歧义。
 
 ## D8 — 与 facet 的关系（本 change 不接）
 

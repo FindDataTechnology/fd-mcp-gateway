@@ -11,6 +11,19 @@ import {
   upsertSkill,
   deleteSkill,
   getServer,
+  listContracts,
+  getContract,
+  getContractVersion,
+  listContractVersions,
+  upsertContract,
+  deleteContract,
+  listContractPins,
+  pinContract,
+  unpinContract,
+  listBundles,
+  getBundle,
+  upsertBundle,
+  deleteBundle,
 } from "./catalog.mjs";
 import { createGatewayServer } from "./server.mjs";
 import { authenticatorFromEnv } from "./auth.mjs";
@@ -90,6 +103,18 @@ async function main() {
   fd-mcp-gateway skill list
   fd-mcp-gateway skill add <name> --file SKILL.md [--desc "..."]
   fd-mcp-gateway skill rm <name>
+  fd-mcp-gateway contract list
+  fd-mcp-gateway contract add <name> --file <path> [--kind doc] [--desc "..."]
+  fd-mcp-gateway contract show <name> [--version N]
+  fd-mcp-gateway contract versions <name>
+  fd-mcp-gateway contract pin <name> <consumer> [--version N]
+  fd-mcp-gateway contract pins <name>
+  fd-mcp-gateway contract unpin <name> <consumer>
+  fd-mcp-gateway contract rm <name>
+  fd-mcp-gateway bundle list
+  fd-mcp-gateway bundle add <name> --servers a,b [--tools '{"a":["echo"]}'] [--desc "..."]
+  fd-mcp-gateway bundle show <name>
+  fd-mcp-gateway bundle rm <name>
 
 环境变量:
   FD_GATEWAY_PG_URL    PG 连接串（默认 postgresql://localhost:5432/fd_mcp_gateway）
@@ -196,6 +221,92 @@ async function main() {
       }
       if (sub === "rm") {
         out({ deleted: await deleteSkill(pool, pos[2]) });
+        return;
+      }
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+
+  if (cmd === "contract") {
+    const sub = pos[1];
+    const pool = await openStore();
+    try {
+      if (sub === "list") return out({ contracts: await listContracts(pool) });
+      if (sub === "add") {
+        const name = pos[2];
+        if (!name) throw new Error("contract add 需要 name");
+        if (!flags.file) throw new Error("contract add 需要 --file <path>");
+        const input = { name, body: readFileSync(String(flags.file), "utf8") };
+        if (flags.kind !== undefined) input.kind = String(flags.kind);
+        if (flags.desc !== undefined) input.description = String(flags.desc);
+        const r = await upsertContract(pool, input);
+        const { body, ...meta } = r.contract;
+        out({ changed: r.changed, contract: { ...meta, bytes: Buffer.byteLength(body) } });
+        return;
+      }
+      if (sub === "show") {
+        const name = pos[2];
+        if (!name) throw new Error("contract show 需要 name");
+        if (flags.version !== undefined) {
+          out({ contract: await getContractVersion(pool, name, String(flags.version)) });
+          return;
+        }
+        out({ contract: await getContract(pool, name), versions: await listContractVersions(pool, name) });
+        return;
+      }
+      if (sub === "versions") {
+        out({ versions: await listContractVersions(pool, pos[2]) });
+        return;
+      }
+      if (sub === "pin") {
+        const [name, consumer] = [pos[2], pos[3]];
+        if (!name || !consumer) throw new Error("contract pin 需要 <name> <consumer>");
+        out({ pin: await pinContract(pool, name, consumer, flags.version ?? null) });
+        return;
+      }
+      if (sub === "pins") {
+        out({ pins: await listContractPins(pool, pos[2]) });
+        return;
+      }
+      if (sub === "unpin") {
+        const [name, consumer] = [pos[2], pos[3]];
+        if (!name || !consumer) throw new Error("contract unpin 需要 <name> <consumer>");
+        out({ deleted: await unpinContract(pool, name, consumer) });
+        return;
+      }
+      if (sub === "rm") {
+        out({ deleted: await deleteContract(pool, pos[2]) });
+        return;
+      }
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+
+  if (cmd === "bundle") {
+    const sub = pos[1];
+    const pool = await openStore();
+    try {
+      if (sub === "list") return out({ bundles: await listBundles(pool) });
+      if (sub === "add") {
+        const name = pos[2];
+        if (!name) throw new Error("bundle add 需要 name");
+        if (!flags.servers) throw new Error("bundle add 需要 --servers a,b");
+        const input = { name, servers: String(flags.servers).split(",").map((x) => x.trim()).filter(Boolean) };
+        if (flags.desc !== undefined) input.description = String(flags.desc);
+        if (flags.tools !== undefined) input.tools = JSON.parse(String(flags.tools));
+        out({ bundle: await upsertBundle(pool, input) });
+        return;
+      }
+      if (sub === "show") {
+        out({ bundle: await getBundle(pool, pos[2]) });
+        return;
+      }
+      if (sub === "rm") {
+        out({ deleted: await deleteBundle(pool, pos[2]) });
         return;
       }
     } finally {

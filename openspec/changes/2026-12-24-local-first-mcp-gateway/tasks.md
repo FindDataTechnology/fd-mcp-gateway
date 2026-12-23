@@ -39,3 +39,22 @@
 - [x] 4.4 `cli.mjs serve` 从 env 建 authenticator 并打印 auth 模式；help 补 env 说明
 - [x] 4.5 `test/auth.test.mjs` 9 条：权限映射 / env / ES384 / RS256 / 过期·错 aud·错 iss·改签名 / 模式 / HTTP 全链路（401→200→403→201+审计 subject）/ JWKS 失败冷却 / kid 轮换
   - **verify**: `node --test --test-concurrency=1 test/auth.test.mjs`
+
+## 5. 统一能力目录：contracts + bundles（2026-12-24 追加）
+
+- [x] 5.1 `src/db.mjs` 加四张表：`contracts` / `contract_versions` / `contract_pins` / `bundles`
+- [x] 5.2 `src/catalog.mjs`：`contractDigest` / `validateContract` / `listContracts` / `getContract` / `getContractVersion` / `listContractVersions` / `upsertContract`（digest 驱动升版）/ `deleteContract` / `listContractPins` / `pinContract` / `unpinContract`；`validateBundle` / CRUD / `bundleAllows`
+- [x] 5.3 `src/gateway.mjs`：bundle 聚合（`#bundleServers` / `#toolsFromServers` 过滤）、`tools/call` 白名单拒绝、`serverInfo.name=fd-mcp-gateway:bundle:<name>`
+- [x] 5.4 `src/server.mjs`：`/api/contracts*`（版本 / consumer 解析 / pins）、`/api/bundles*`、`/mcp/bundle/<name>`、`/health` 加 `contracts`/`bundles` 计数
+- [x] 5.5 `src/cli.mjs`：`contract list|add|show|versions|pin|pins|unpin|rm`、`bundle list|add|show|rm`
+- [x] 5.6 `test/platform.test.mjs` 6 条：contracts 校验 / 升版；pin；bundle CRUD+allows；gateway bundle 聚合+白名单拒绝+_errors；HTTP 全链路
+- [x] 5.7 README / design / spec / tasks 更新
+  - **verify**: `npm test`（31 pass / 0 fail）
+
+### 验收记录（2026-12-24）
+
+- 单测：`npm test` → 31 pass / 0 fail（+platform 6 条）
+- 真库冒烟：`contract add ds.usage --kind guide --file ...` v1 → `contract pin ds.usage fd-wire` → 改文件再 add 升 v2 → `contract pins` 显示 `behind:true`；`bundle add smoke-bundle --servers local-echo` → `serve --port 7391` →
+  `/health` `{ok:true,servers:1,skills:0,contracts:1,bundles:1,version:"0.1.0"}`；
+  `/mcp/bundle/smoke-bundle` initialize 报 `fd-mcp-gateway:bundle:smoke-bundle`；`tools/list` → `local-echo__add`；`tools/call` 19+23 → `42`；
+  `GET /api/contracts/ds.usage?consumer=fd-wire` 回 v1 `pinned:true`；`?consumer=someone-else` 回 v2 `pinned:false`

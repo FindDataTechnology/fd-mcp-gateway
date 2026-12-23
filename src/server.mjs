@@ -16,6 +16,20 @@ import {
   upsertSkill,
   deleteSkill,
   listCalls,
+  listContracts,
+  getContract,
+  getContractVersion,
+  listContractVersions,
+  upsertContract,
+  deleteContract,
+  listContractPins,
+  pinContract,
+  unpinContract,
+  listBundles,
+  getBundle,
+  upsertBundle,
+  patchBundle,
+  deleteBundle,
 } from "./catalog.mjs";
 
 const MAX_BODY = 8 * 1024 * 1024;
@@ -84,9 +98,19 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         try {
           const r = await pool.query(
             `select (select count(*)::int from mcp_gateway.servers where enabled) as servers,
-                    (select count(*)::int from mcp_gateway.skills) as skills`,
+                    (select count(*)::int from mcp_gateway.skills) as skills,
+                    (select count(*)::int from mcp_gateway.contracts) as contracts,
+                    (select count(*)::int from mcp_gateway.bundles) as bundles`,
           );
-          return sendJson(res, 200, { ok: true, servers: r.rows[0].servers, skills: r.rows[0].skills, version: GATEWAY_VERSION });
+          const row = r.rows[0];
+          return sendJson(res, 200, {
+            ok: true,
+            servers: row.servers,
+            skills: row.skills,
+            contracts: row.contracts,
+            bundles: row.bundles,
+            version: GATEWAY_VERSION,
+          });
         } catch (e) {
           return sendJson(res, 503, { ok: false, error: e.message });
         }
@@ -129,7 +153,10 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
 
       // ── MCP 端点 ──
       if ((path === "/mcp" || path.startsWith("/mcp/")) && method === "POST") {
-        const serverName = path === "/mcp" ? null : decodeURIComponent(path.slice("/mcp/".length));
+        let serverName = null;
+        let bundleName = null;
+        if (path.startsWith("/mcp/bundle/")) bundleName = decodeURIComponent(path.slice("/mcp/bundle/".length));
+        else if (path !== "/mcp") serverName = decodeURIComponent(path.slice("/mcp/".length));
         const raw = await readBody(req);
         let payload;
         try {
@@ -151,7 +178,7 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         }
         const responses = [];
         for (const m of messages) {
-          const r = await g.handleRpc(m, { serverName, subject: identity.subject ?? null });
+          const r = await g.handleRpc(m, { serverName, bundleName, subject: identity.subject ?? null });
           if (r) responses.push(r);
         }
         if (responses.length === 0) {
@@ -216,6 +243,118 @@ export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) 
         if (method === "DELETE") {
           const deleted = await deleteSkill(pool, name);
           if (!deleted) return sendJson(res, 404, { error: `未知 skill：${name}` });
+          return sendJson(res, 200, { deleted: true });
+        }
+      }
+
+      // ── contracts ──
+      if (path === "/api/contracts") {
+        if (method === "GET") {
+          const contracts = await listContracts(pool);
+          return sendJson(res, 200, { contracts, total: contracts.length });
+        }
+        if (method === "POST") {
+          const { contract, changed } = await upsertContract(pool, await readJson(req));
+          return sendJson(res, changed ? 201 : 200, { contract, changed });
+        }
+      }
+      if (path.startsWith("/api/contracts/")) {
+        const segs = path.slice("/api/contracts/".length).split("/").map((x) => decodeURIComponent(x));
+        const name = segs[0];
+        const sub = segs[1] ?? null;
+
+        if (!sub) {
+          if (method === "GET") {
+            const head = await getContract(pool, name);
+            if (!head) return sendJson(res, 404, { error: `未知 contract：${name}` });
+            const version = u.searchParams.get("version");
+            if (version) {
+              const v = await getContractVersion(pool, name, version);
+              if (!v) return sendJson(res, 404, { error: `contract ${name} 没有版本 ${version}` });
+              return sendJson(res, 200, { contract: { ...head, ...v } });
+            }
+            const consumer = u.searchParams.get("consumer");
+            if (consumer) {
+              const pins = await listContractPins(pool, name);
+              const pin = pins?.find((p) => p.consumer === consumer);
+              if (pin) {
+                const v = await getContractVersion(pool, name, pin.version);
+                if (v) return sendJson(res, 200, { contract: { ...head, ...v }, pinned: true });
+              }
+              return sendJson(res, 200, { contract: head, pinned: false });
+            }
+            return sendJson(res, 200, { contract: head });
+          }
+          if (method === "DELETE") {
+            const deleted = await deleteContract(pool, name);
+            if (!deleted) return sendJson(res, 404, { error: `未知 contract：${name}` });
+            return sendJson(res, 200, { deleted: true });
+          }
+        }
+
+        if (sub === "versions" && segs.length === 2 && method === "GET") {
+          const head = await getContract(pool, name);
+          if (!head) return sendJson(res, 404, { error: `未知 contract：${name}` });
+          return sendJson(res, 200, { versions: await listContractVersions(pool, name) });
+        }
+
+        if (sub === "pins") {
+          if (segs.length === 2 && method === "GET") {
+            const pins = await listContractPins(pool, name);
+            if (pins === null) return sendJson(res, 404, { error: `未知 contract：${name}` });
+            return sendJson(res, 200, { pins });
+          }
+          if (segs.length === 3) {
+            const consumer = segs[2];
+            if (method === "PUT") {
+              const raw = await readBody(req);
+              let body = {};
+              if (raw.trim()) {
+                try {
+                  body = JSON.parse(raw);
+                } catch {
+                  throw new ValidationError("body 不是合法 JSON");
+                }
+              }
+              const pin = await pinContract(pool, name, consumer, body?.version ?? null);
+              if (!pin) return sendJson(res, 404, { error: `未知 contract：${name}` });
+              return sendJson(res, 200, { pin });
+            }
+            if (method === "DELETE") {
+              const deleted = await unpinContract(pool, name, consumer);
+              if (!deleted) return sendJson(res, 404, { error: `没有这个 pin：${consumer}` });
+              return sendJson(res, 200, { deleted: true });
+            }
+          }
+        }
+      }
+
+      // ── bundles ──
+      if (path === "/api/bundles") {
+        if (method === "GET") {
+          const bundles = await listBundles(pool);
+          return sendJson(res, 200, { bundles, total: bundles.length });
+        }
+        if (method === "POST") {
+          const b = await upsertBundle(pool, await readJson(req));
+          return sendJson(res, 201, { bundle: b });
+        }
+      }
+      if (path.startsWith("/api/bundles/")) {
+        const name = decodeURIComponent(path.slice("/api/bundles/".length));
+        if (method === "GET") {
+          const b = await getBundle(pool, name);
+          if (!b) return sendJson(res, 404, { error: `未知 bundle：${name}` });
+          return sendJson(res, 200, { bundle: b });
+        }
+        if (method === "PATCH") {
+          const b = await patchBundle(pool, name, await readJson(req));
+          if (!b) return sendJson(res, 404, { error: `未知 bundle：${name}` });
+          return sendJson(res, 200, { bundle: b });
+        }
+        if (method === "DELETE") {
+          const deleted = await deleteBundle(pool, name);
+          if (!deleted) return sendJson(res, 404, { error: `未知 bundle：${name}` });
           return sendJson(res, 200, { deleted: true });
         }
       }

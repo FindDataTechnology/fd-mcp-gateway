@@ -3,7 +3,7 @@
 // 聚合端点：工具名 `<server>__<tool>`；单 server 端点工具名不加前缀。
 // 单个后端失败不拖垮聚合表（_errors 带出，不算协议错误）。
 
-import { getServer, listServers, recordCall } from "./catalog.mjs";
+import { getServer, listServers, recordCall, getBundle, bundleAllows } from "./catalog.mjs";
 import { HttpTransport, RpcError, MCP_PROTOCOL_VERSION } from "./transport-http.mjs";
 import { StdioTransport } from "./transport-stdio.mjs";
 
@@ -81,6 +81,10 @@ export class Gateway {
 
   async #aggregateTools() {
     const servers = (await listServers(this.pool)).filter((s) => s.enabled);
+    return this.#toolsFromServers(servers, null);
+  }
+
+  async #toolsFromServers(servers, bundle = null) {
     const settled = await Promise.allSettled(servers.map((s) => this.#listServerTools(s)));
     const tools = [];
     const errors = [];
@@ -90,12 +94,34 @@ export class Gateway {
         errors.push({ server: name, message: String(r.reason?.message ?? r.reason) });
         return;
       }
-      for (const t of r.value) tools.push({ ...t, name: `${name}__${t.name}` });
+      for (const t of r.value) {
+        if (bundle && !bundleAllows(bundle, name, t.name)) continue;
+        tools.push({ ...t, name: `${name}__${t.name}` });
+      }
     });
     return { tools, errors };
   }
 
-  async #handleCall(id, params, serverName, subject = null) {
+  /** bundle 的 server 列表：存在的 enabled server 才可用；缺失/停用的记进 errors。 */
+  async #bundleServers(bundle) {
+    const servers = [];
+    const errors = [];
+    for (const n of bundle.servers) {
+      const s = await getServer(this.pool, n);
+      if (!s) {
+        errors.push({ server: n, message: "server 不存在" });
+        continue;
+      }
+      if (!s.enabled) {
+        errors.push({ server: n, message: "server 已停用" });
+        continue;
+      }
+      servers.push(s);
+    }
+    return { servers, errors };
+  }
+
+  async #handleCall(id, params, serverName, subject = null, bundle = null) {
     const started = Date.now();
     const audit = (row) => this.#audit({ ...row, subject });
     const rawName = params?.name;
@@ -120,6 +146,11 @@ export class Gateway {
     }
     if (typeof tool !== "string" || tool.length === 0) {
       return fail(id, -32602, "tools/call 缺 params.name");
+    }
+
+    if (bundle && !bundleAllows(bundle, target, tool)) {
+      await audit({ server: target, tool, ok: false, durationMs: Date.now() - started, error: "bundle 不允许" });
+      return fail(id, -32602, `bundle ${bundle.name} 不允许调用 ${target}__${tool}`);
     }
 
     const server = await getServer(this.pool, target);
@@ -159,10 +190,10 @@ export class Gateway {
   /**
    * 处理一条 JSON-RPC 请求。
    * @param {{id?:any,method?:string,params?:object}} msg
-   * @param {{serverName?: string|null}} ctx  null = 聚合端点；有值 = 单 server 直通端点
+   * @param {{serverName?: string|null, bundleName?: string|null}} ctx  null = 聚合端点；serverName = 单 server 直通；bundleName = bundle 端点
    * @returns {Promise<object|null>} 通知类（notifications/*）返回 null（不回包）
    */
-  async handleRpc(msg, { serverName = null, subject = null } = {}) {
+  async handleRpc(msg, { serverName = null, bundleName = null, subject = null } = {}) {
     const id = msg?.id ?? null;
     const method = msg?.method;
     const params = msg?.params ?? {};
@@ -175,7 +206,10 @@ export class Gateway {
       return ok(id, {
         protocolVersion: typeof params.protocolVersion === "string" ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: serverName ? `fd-mcp-gateway:${serverName}` : "fd-mcp-gateway", version: GATEWAY_VERSION },
+        serverInfo: {
+          name: bundleName ? `fd-mcp-gateway:bundle:${bundleName}` : serverName ? `fd-mcp-gateway:${serverName}` : "fd-mcp-gateway",
+          version: GATEWAY_VERSION,
+        },
       });
     }
     if (method === "ping") return ok(id, {});
@@ -192,6 +226,21 @@ export class Gateway {
           return fail(id, -32603, e?.message ?? String(e));
         }
       }
+      if (bundleName) {
+        const bundle = await getBundle(this.pool, bundleName);
+        if (!bundle) return fail(id, -32602, `未知 bundle：${bundleName}`);
+        if (!bundle.enabled) return fail(id, -32602, `bundle 已停用：${bundleName}`);
+        try {
+          const { servers, errors: missing } = await this.#bundleServers(bundle);
+          const { tools, errors } = await this.#toolsFromServers(servers, bundle);
+          const result = { tools };
+          const all = [...missing, ...errors];
+          if (all.length) result._errors = all;
+          return ok(id, result);
+        } catch (e) {
+          return fail(id, -32603, e?.message ?? String(e));
+        }
+      }
       try {
         const { tools, errors } = await this.#aggregateTools();
         const result = { tools };
@@ -202,7 +251,15 @@ export class Gateway {
       }
     }
 
-    if (method === "tools/call") return this.#handleCall(id, params, serverName, subject);
+    if (method === "tools/call") {
+      let bundle = null;
+      if (bundleName) {
+        bundle = await getBundle(this.pool, bundleName);
+        if (!bundle) return fail(id, -32602, `未知 bundle：${bundleName}`);
+        if (!bundle.enabled) return fail(id, -32602, `bundle 已停用：${bundleName}`);
+      }
+      return this.#handleCall(id, params, serverName, subject, bundle);
+    }
 
     return fail(id, -32601, `method not found：${method}`);
   }

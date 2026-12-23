@@ -96,6 +96,49 @@ CREATE TABLE IF NOT EXISTS ${SCHEMA}.calls (
 CREATE INDEX IF NOT EXISTS calls_ts_desc ON ${SCHEMA}.calls (ts DESC);
 -- 老库补列（2026-12-24 auth 落地：审计带调用方 subject）
 ALTER TABLE ${SCHEMA}.calls ADD COLUMN IF NOT EXISTS subject text;
+
+-- ── 统一平台目录：contracts（契约，带版本/digest/消费方 pin）＋ bundles（≡ virtual server）──
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.contracts (
+  name        text PRIMARY KEY,
+  kind        text NOT NULL DEFAULT 'doc',
+  description text NOT NULL DEFAULT '',
+  version     text NOT NULL,
+  digest      text NOT NULL,
+  body        text NOT NULL,
+  tags        text[] NOT NULL DEFAULT '{}',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.contract_versions (
+  id         bigserial PRIMARY KEY,
+  name       text NOT NULL REFERENCES ${SCHEMA}.contracts(name) ON DELETE CASCADE,
+  version    text NOT NULL,
+  digest     text NOT NULL,
+  body       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (name, version)
+);
+
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.contract_pins (
+  contract   text NOT NULL REFERENCES ${SCHEMA}.contracts(name) ON DELETE CASCADE,
+  consumer   text NOT NULL,
+  version    text NOT NULL,
+  digest     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (contract, consumer)
+);
+
+CREATE TABLE IF NOT EXISTS ${SCHEMA}.bundles (
+  name        text PRIMARY KEY,
+  description text NOT NULL DEFAULT '',
+  servers     text[] NOT NULL DEFAULT '{}',
+  tools       jsonb,
+  enabled     boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
 `;
 
 /** 幂等建 schema + 三张表。并发安全：advisory lock 串行化（CREATE SCHEMA IF NOT EXISTS 会竞态）。 */

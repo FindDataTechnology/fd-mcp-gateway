@@ -7,6 +7,7 @@
 - 本地直接吃 facet 必带的那个 PG 实例（同一个 5432，独立 database `fd_mcp_gateway`，schema `mcp_gateway`）
 - 不需要高可用：单副本，坏了重启；访问批次不高，省资源
 - 运行时依赖只有两个：`pg` + `jose`（`node_modules` 15 个包，1.2M）
+- 统一平台管三样东西：**mcp（怎么调）/ skills（怎么用）/ contracts（守什么规矩）**，外加 **bundles**（≡ virtual server：把若干 server 的工具聚成一个端点，可带工具白名单）
 
 ## 快速开始
 
@@ -40,6 +41,33 @@ node src/cli.mjs skill add demo --file ./SKILL.md
 node src/cli.mjs skill list
 node src/cli.mjs skill rm demo
 ```
+
+### contract 契约（版本 + 消费方 pin）
+
+每项能力有三件套：`mcp`（怎么调）/ `skill`（怎么用）/ `contract`（守什么规矩：kind、version、digest、正文），外加组合体 `bundle`（≡ virtual server）。
+
+```bash
+node src/cli.mjs contract add ds.usage --kind guide --desc "ds 使用规矩" --file ./usage.md   # 正文不变不升版，变了 version+1 并留旧版
+node src/cli.mjs contract show ds.usage [--version 1]
+node src/cli.mjs contract versions ds.usage
+node src/cli.mjs contract pin ds.usage fd-wire          # 省略 --version = 钉 head
+node src/cli.mjs contract pins ds.usage                 # 带 behind: pin 住的版本落后于 head
+node src/cli.mjs contract unpin ds.usage fd-wire
+node src/cli.mjs contract rm ds.usage
+```
+
+消费方读取时用 `?consumer=<name>`：有 pin 回钉住的那一版（`pinned:true`），没有 pin 回 head（`pinned:false`）。
+
+### bundle（≡ virtual server：把若干 server 的工具聚成一个端点）
+
+```bash
+node src/cli.mjs bundle add core --servers fd-docs,fd-wire --tools '{"fd-docs":["search"]}' --desc "核心工具"
+node src/cli.mjs bundle list
+node src/cli.mjs bundle show core
+node src/cli.mjs bundle rm core
+```
+
+`tools` 省略（`null`）或没给某个 server 的条目 → 该 server 的工具全放行；给了 → 白名单。客户端连 `POST /mcp/bundle/<name>`。
 
 ## 环境变量
 
@@ -94,7 +122,7 @@ node src/cli.mjs serve
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | `{ok, servers, skills, version}`；DB 不可达 → 503 `{ok:false,error}` |
+| GET | `/health` | `{ok, servers, skills, contracts, bundles, version}`；DB 不可达 → 503 `{ok:false,error}` |
 | GET | `/.well-known/oauth-protected-resource` | RFC 9728 元数据（公开） |
 | GET | `/api/servers` | `{servers, total}` |
 | POST | `/api/servers` | 201 `{server}`；校验失败 400 `{error}` |
@@ -105,9 +133,23 @@ node src/cli.mjs serve
 | POST | `/api/skills` | 201 `{skill}` |
 | GET | `/api/skills/<name>` | `{skill}`（含 `content`） |
 | DELETE | `/api/skills/<name>` | `{deleted:true}` |
+| GET | `/api/contracts` | `{contracts, total}`（不含 `body`） |
+| POST | `/api/contracts` | `{name, kind?, description?, body, tags?}`；新版 201 `{contract, changed:true}`，同 body 200 `{changed:false}` |
+| GET | `/api/contracts/<name>` | `{contract}`；`?version=N` 取指定版本；`?consumer=<c>` 按 pin 解析（多 `pinned` 字段） |
+| DELETE | `/api/contracts/<name>` | `{deleted:true}`（连带 versions/pins） |
+| GET | `/api/contracts/<name>/versions` | `{versions:[{version,digest,createdAt}]}` 新→旧 |
+| GET | `/api/contracts/<name>/pins` | `{pins:[{consumer,version,digest,behind,updatedAt}]}` |
+| PUT | `/api/contracts/<name>/pins/<consumer>` | body 可选 `{version}`，空 body = 钉 head；`{pin}`；version 不存在 400 |
+| DELETE | `/api/contracts/<name>/pins/<consumer>` | `{deleted:true}` |
+| GET | `/api/bundles` | `{bundles, total}` |
+| POST | `/api/bundles` | `{name, servers[], tools?, description?, enabled?}` → 201 `{bundle}` |
+| GET | `/api/bundles/<name>` | `{bundle}` |
+| PATCH | `/api/bundles/<name>` | 局部更新 |
+| DELETE | `/api/bundles/<name>` | `{deleted:true}` |
 | GET | `/api/calls?limit=N` | `{calls, total}`，默认 50、上限 500，按 id 倒序 |
 | POST | `/mcp` | 聚合 MCP 端点（JSON-RPC） |
 | POST | `/mcp/<name>` | 单 server 直通 MCP 端点 |
+| POST | `/mcp/bundle/<name>` | bundle 端点：只聚合 bundle 内的 server + 工具白名单 |
 
 ## MCP 端点
 
@@ -132,6 +174,7 @@ curl -s -X POST http://127.0.0.1:7391/mcp -H 'content-type: application/json' \
 - `tools/list` 聚合：单个后端挂了不拖垮整张表，仍 200，失败项放 `result._errors: [{server, message}]`
 - `tools/call` 路由：未知前缀 → JSON-RPC `-32602`（消息点名），未知方法 → `-32601`；后端 `isError:true` 原样透传
 - `POST /mcp/<name>` 直通该 server，工具名**不加**前缀
+- `POST /mcp/bundle/<name>`：`serverInfo.name = fd-mcp-gateway:bundle:<name>`；`tools/list` 只列 bundle 内（白名单过滤后的）工具，未知/停用 bundle → `-32602`；缺失/停用的 server 也走 `result._errors`；`tools/call` 白名单外 → `-32602`（消息点名 `bundle <name> 不允许调用 <server>__<tool>`），同样写审计
 - 每次 `tools/call` 往 `calls` 写一行审计（成功失败都记；审计写失败不影响调用）
 
 后端传输：
@@ -146,6 +189,12 @@ schema `mcp_gateway`（全量 DDL 在 `src/db.mjs`，幂等）：
 - `servers(name pk, description, transport, url, headers jsonb, command, args jsonb, env jsonb, enabled, tags jsonb, created_at, updated_at)`
 - `skills(name pk, description, content, tags jsonb, created_at, updated_at)`
 - `calls(id bigserial pk, ts, server, tool, ok, duration_ms, error, subject)`
+- `contracts(name pk, kind default 'doc', description, version text, digest text, body text, tags text[], created_at, updated_at)` —— `version` 是 head 的版本号（整数串），`digest` 是 `sha256(body)` hex
+- `contract_versions(id bigserial pk, name → contracts on delete cascade, version, digest, body, created_at, unique(name,version))`
+- `contract_pins(contract → contracts on delete cascade, consumer, version, digest, created_at, updated_at, pk(contract,consumer))`
+- `bundles(name pk, description, servers text[], tools jsonb null, enabled, created_at, updated_at)` —— `tools=null` 或没给某 server 条目 = 全放行，给了 = 该 server 工具白名单
+
+contract name 规则：`^[a-z0-9][a-z0-9._:-]*$`（≤200，不含 `/`，因为路径按段解析）；bundle name 同 server 规则（不含 `__`）。
 
 ## 测试
 
@@ -153,7 +202,7 @@ schema `mcp_gateway`（全量 DDL 在 `src/db.mjs`，幂等）：
 npm test   # node --test，串行
 ```
 
-需要本机 PG（默认连 `postgresql://localhost:5432/fd_mcp_gateway_test`，可用 `FD_GATEWAY_TEST_PG_URL` 覆盖），测试会 `truncate` 这三张表。HTTP 后端用本机起桩 server，stdio 后端用 `test/fixtures/stdio-mcp-server.mjs`，不出外网。
+需要本机 PG（默认连 `postgresql://localhost:5432/fd_mcp_gateway_test`，可用 `FD_GATEWAY_TEST_PG_URL` 覆盖），测试会 `truncate` schema 里的全部表。HTTP 后端用本机起桩 server，stdio 后端用 `test/fixtures/stdio-mcp-server.mjs`，不出外网。
 
 ## 资源实测（2026-12-24，本机 macOS / Node 26.13）
 
@@ -166,3 +215,4 @@ npm test   # node --test，串行
 - 不做人类 UI / 控制台
 - 不做多副本 HA、反亲和、K8s 专属配置
 - 不做语义检索（那是 registry 的旧包袱）
+- 不做契约正文的渲染/校验器（只存、发、记 digest 与版本；怎么守规矩由消费方/agent 自己执行）

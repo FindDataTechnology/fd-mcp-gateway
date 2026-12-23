@@ -27,14 +27,19 @@ fd-mcp-registry 的结构假设和「用户自己能起」正交：
 ## What Changes
 
 - 新建仓 `fd-mcp-gateway`（本仓）。
-- **目录存储**（PostgreSQL 一个 database、schema `mcp_gateway`）：`servers` / `skills` / `calls` 三张表。
+- **统一能力目录**（PostgreSQL 一个 database、schema `mcp_gateway`）：`servers`（mcp，怎么调）/
+  `skills`（怎么用）/ `contracts` + `contract_versions` + `contract_pins`（守什么规矩：digest 驱动版本 + 消费方 pin）/
+  `bundles`（≡ virtual server：server 组合 + 工具白名单）/ `calls`（审计）。
   CRUD 走 HTTP API + CLI。没有 UI —— 第一公民是 agent，配置是数据。
+- **鉴权（2026-12-24 追加，用户要求「必须兼容 Logto」）**：Logto access token 验签（JWKS，iss/aud/exp）+
+  静态 `FD_GATEWAY_TOKEN` 兜底；scope `gateway:read|call|write|admin`；RFC 9728 元数据。
 - **聚合网关**：MCP Streamable HTTP 端点
   - `POST /mcp` —— 聚合全部 enabled server：`initialize` / `tools/list`（命名空间 `<server>__<tool>`）/
     `tools/call`（按前缀路由回后端）
   - `POST /mcp/<server>` —— 单 server 直通（工具名不加前缀）
+  - `POST /mcp/bundle/<name>` —— bundle 端点（只聚合 bundle 内 server + 工具白名单）
 - **后端传输**：`http`（Streamable HTTP；响应 JSON 或 SSE 都吃）与 `stdio`（本地子进程，按需拉起、空闲回收）。
-- **鉴权**：可选静态 bearer token（`FD_GATEWAY_TOKEN`）；本地不设即开放。没有 OAuth / Keycloak。
+- **鉴权**：Logto 兼容（见上）+ 可选静态 bearer token；两者都不设即开放（仅本地开发）。不做 OAuth 授权码流。
 - **审计**：`calls` 表，一行一次 `tools/call`（时间、server、tool、ok、耗时、错因）。
 - **健康**：`GET /health`。
 - 本地与云端**同一份代码、同一个启动命令**，只靠环境变量区分：
@@ -62,6 +67,6 @@ fd-mcp-registry 的结构假设和「用户自己能起」正交：
 ## Impact
 
 - 新仓 `fd-mcp-gateway`：`src/`（db / catalog / mcp / transport / gateway / server / cli）+ `test/`。
-- 依赖：`pg`（唯一运行时依赖）+ Node 内置模块。
+- 依赖：`pg` + `jose` + Node 内置模块。
 - 后续（不在本 change）：facet `mcp-local` 插件指向本网关的目录面；云上 `mcp.finddatatech.cloud`
   的 27 个消费方按六面台账逐面迁移。

@@ -161,9 +161,54 @@ token 带任何 `gateway:*` scope 时只认显式 scope（`gateway:read` / `gate
 - **WHEN** `GET /api/calls?limit=5`
 - **THEN** 返回 ≤5 条，按 id 降序
 
+### Requirement: 契约目录 contracts（版本 + pin）
+
+平台 SHALL 存储契约：`name`（`^[a-z0-9][a-z0-9._:-]*$`，≤200）、`kind`、`description`、`body`、`tags`、
+`version`（整数串，从 `1` 起）、`digest = sha256(body)` hex。
+`POST /api/contracts` upsert：`body` 的 digest 不变 MUST NOT 升版（回 200 `changed:false`）；
+变了 MUST 升版（`max+1`，append `contract_versions`，回 201 `changed:true`）。
+`GET /api/contracts/<name>?version=N` 取指定版本；`?consumer=<c>` 时有 pin 回钉住那版（`pinned:true`），
+否则回 head（`pinned:false`）。`PUT /api/contracts/<name>/pins/<consumer>` 钉版本（body 可省 `{version}`，省略=钉 head；
+version 不存在 → 400；契约不存在 → 404）；`DELETE .../pins/<consumer>` 解 pin。
+`GET .../pins` 返回 `behind`＝钉住版本 ≠ head。`DELETE /api/contracts/<name>` 级联删 versions 与 pins。
+
+#### Scenario: 同正文不升版、改正文升一版
+
+- **WHEN** 同一 `name` 先 POST `body:"v1"` 再 POST `body:"v1"` 再 POST `body:"v2"`
+- **THEN** 版本依次是 `"1"`（changed:true → 201）、`"1"`（changed:false → 200）、`"2"`（201）；`versions` 有两条；`?version=1` 仍取得到 `"v1"`
+
+#### Scenario: 消费方钉住旧版，head 前进后看得到 behind
+
+- **WHEN** 契约到 v2 时 `fd-wire` pin 的是 v1
+- **THEN** `GET /api/contracts/<name>?consumer=fd-wire` 回 v1 且 `pinned:true`；不带 consumer 回 v2；`GET .../pins` 里 `fd-wire.behind=true`
+
+#### Scenario: 非法契约被拒
+
+- **WHEN** `POST /api/contracts` 的 `name` 不合法或 `body` 为空
+- **THEN** 400 `{error}`
+
+### Requirement: 组合体 bundles（≡ virtual server）
+
+平台 SHALL 存储 bundle：`name`（同 server 命名规则，不含 `__`）、`servers[]`（非空、成员名合法）、
+`tools`（`null` 或 `{server:[tool,...]}` 白名单）、`enabled`。
+`POST /mcp/bundle/<name>` SHALL 只聚合 bundle 内 `enabled` server 的工具；`tools/list` MUST 只列白名单允许的工具；
+`tools/call` 命中白名单外工具或不在 bundle 的 server MUST 返回 JSON-RPC `-32602` 并写审计；
+未知/停用 bundle → `-32602`；成员 server 缺失/停用 → 进 `result._errors` 不拖垮整表；
+`initialize` 的 `serverInfo.name = fd-mcp-gateway:bundle:<name>`。
+
+#### Scenario: bundle 白名单过滤与拒绝
+
+- **WHEN** bundle `narrow` 成员 `alpha` 且 `tools={"alpha":["nope"]}`
+- **THEN** `tools/list` 经 bundle 看不到 `alpha__echo`；`tools/call alpha__echo` 回 `-32602`，消息点名 `bundle narrow`
+
+#### Scenario: bundle 与全量聚合走通
+
+- **WHEN** bundle `core` 含 `alpha`(echo) 与 `beta`(ping)
+- **THEN** 经 `/mcp/bundle/core` 的 `initialize` 报 `fd-mcp-gateway:bundle:core`；`tools/list` 列出 `alpha__echo`、`beta__ping`；`tools/call alpha__echo` 结果透传
+
 ### Requirement: 健康检查
 
-`GET /health` SHALL 返回 200 与 JSON `{ok:true, servers:<enabled server 数>, skills:<skill 数>, version}`。
+`GET /health` SHALL 返回 200 与 JSON `{ok:true, servers:<enabled server 数>, skills:<skill 数>, contracts:<contract 数>, bundles:<bundle 数>, version}`。
 DB 不可达时 SHALL 返回 503 与 `{ok:false, error}`（不伪造成功）。
 
 #### Scenario: 健康可用
