@@ -95,8 +95,9 @@ export class Gateway {
     return { tools, errors };
   }
 
-  async #handleCall(id, params, serverName) {
+  async #handleCall(id, params, serverName, subject = null) {
     const started = Date.now();
+    const audit = (row) => this.#audit({ ...row, subject });
     const rawName = params?.name;
     const args = params?.arguments ?? {};
     let target = serverName;
@@ -105,7 +106,7 @@ export class Gateway {
     if (!serverName) {
       const split = splitToolName(rawName);
       if (!split) {
-        await this.#audit({
+        await audit({
           server: "?",
           tool: String(rawName ?? "?"),
           ok: false,
@@ -123,18 +124,18 @@ export class Gateway {
 
     const server = await getServer(this.pool, target);
     if (!server) {
-      await this.#audit({ server: target, tool, ok: false, durationMs: Date.now() - started, error: "未知 server" });
+      await audit({ server: target, tool, ok: false, durationMs: Date.now() - started, error: "未知 server" });
       return fail(id, -32602, `未知 server：${target}`);
     }
     if (!server.enabled) {
-      await this.#audit({ server: target, tool, ok: false, durationMs: Date.now() - started, error: "server 已停用" });
+      await audit({ server: target, tool, ok: false, durationMs: Date.now() - started, error: "server 已停用" });
       return fail(id, -32602, `server 已停用：${target}`);
     }
 
     try {
       const result = await this.transportFor(server).request("tools/call", { name: tool, arguments: args });
       const isErr = result?.isError === true;
-      await this.#audit({
+      await audit({
         server: target,
         tool,
         ok: !isErr,
@@ -143,7 +144,7 @@ export class Gateway {
       });
       return ok(id, result ?? {});
     } catch (e) {
-      await this.#audit({
+      await audit({
         server: target,
         tool,
         ok: false,
@@ -161,7 +162,7 @@ export class Gateway {
    * @param {{serverName?: string|null}} ctx  null = 聚合端点；有值 = 单 server 直通端点
    * @returns {Promise<object|null>} 通知类（notifications/*）返回 null（不回包）
    */
-  async handleRpc(msg, { serverName = null } = {}) {
+  async handleRpc(msg, { serverName = null, subject = null } = {}) {
     const id = msg?.id ?? null;
     const method = msg?.method;
     const params = msg?.params ?? {};
@@ -201,7 +202,7 @@ export class Gateway {
       }
     }
 
-    if (method === "tools/call") return this.#handleCall(id, params, serverName);
+    if (method === "tools/call") return this.#handleCall(id, params, serverName, subject);
 
     return fail(id, -32601, `method not found：${method}`);
   }

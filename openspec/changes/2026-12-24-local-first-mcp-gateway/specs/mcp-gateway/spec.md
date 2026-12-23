@@ -108,24 +108,47 @@ SHALL 被记住并在后续请求带上，`initialize` 后 SHALL 发 `notificati
 - **WHEN** 配置了 `transport:"stdio"` 的 server 且被 `tools/call` 命中
 - **THEN** 网关 spawn 它、完成一次 JSON-RPC 往返、把结果返回；空闲到期后进程被回收
 
-### Requirement: 可选静态 bearer 鉴权
+### Requirement: 鉴权：Logto 兼容 + 静态 bearer 兜底
 
-`FD_GATEWAY_TOKEN` 设置时，`/mcp*` 与 `/api/*` MUST 校验 `Authorization: Bearer <token>`（不匹配 401）；
-`/health` 始终开放。未设置时全部开放（本地默认）。
+网关 SHALL 同时支持两种凭据：Logto 签发的 OIDC access token（JWT，用 `<endpoint>/oidc/jwks`
+验签，校验 iss / aud / exp，算法 RS256/ES384/ES256）与静态 `FD_GATEWAY_TOKEN`。
+除 `/health` 与 `/.well-known/oauth-protected-resource*` 外，所有路径 MUST 先过鉴权：无凭据或凭据无效 401。
+两者都未配置时 SHALL 开放（本地开发）。
 
-#### Scenario: 未设 token 时开放
+权限模型：有效 Logto token 默认 read+call；写目录（POST/PATCH/DELETE /api/*）MUST 有 scope
+`gateway:write`（无则 403，`WWW-Authenticate: Bearer error="insufficient_scope", scope="gateway:write"`）；
+`gateway:admin` 或 Logto role `gateway-admin` 全权；静态 token 全权。
+token 带任何 `gateway:*` scope 时只认显式 scope（`gateway:read` / `gateway:call` / `gateway:write` / `gateway:admin`）。
+调用方 subject（Logto `sub`）SHALL 写入 `calls.subject`。
 
-- **WHEN** `FD_GATEWAY_TOKEN` 未设置
-- **THEN** `POST /mcp` 无 Authorization 头也能用
+#### Scenario: 无凭据 401
 
-#### Scenario: 设了 token 就拒无头请求
+- **WHEN** 配了 `FD_GATEWAY_TOKEN` 或 `FD_GATEWAY_LOGTO_ENDPOINT`，请求没有 Authorization 头
+- **THEN** 401，`WWW-Authenticate` 带 `resource_metadata="<origin>/.well-known/oauth-protected-resource"`（Logto 时）
 
-- **WHEN** `FD_GATEWAY_TOKEN=t`，请求没有 Authorization 头或值不对
-- **THEN** 401；带 `Authorization: Bearer t` 才通过
+#### Scenario: 有效 Logto token 通过
+
+- **WHEN** 持有效 Logto access token（aud 命中 `FD_GATEWAY_LOGTO_AUDIENCE`）请求 `GET /api/servers`
+- **THEN** 200
+
+#### Scenario: 写目录要 gateway:write
+
+- **WHEN** 无 gateway:write scope 的有效 token `POST /api/servers`
+- **THEN** 403，`WWW-Authenticate` 带 `scope="gateway:write"`；带 `gateway:write` 的 token 才 201
+
+#### Scenario: 无效 token 401
+
+- **WHEN** token 过期 / aud 不对 / iss 不对 / 签名不符
+- **THEN** 401 `{error:"unauthorized", detail:...}`
+
+#### Scenario: RFC 9728 元数据公开
+
+- **WHEN** `GET /.well-known/oauth-protected-resource` 不带凭据
+- **THEN** 200，`authorization_servers: ["<issuer>"]`、`scopes_supported` 含 `gateway:write`
 
 ### Requirement: 调用审计 `calls`
 
-每次 `tools/call` SHALL 往 `calls` 插一行（`server`、`tool`、`ok`、`duration_ms`、`error`），
+每次 `tools/call` SHALL 往 `calls` 插一行（`server`、`tool`、`ok`、`duration_ms`、`error`、`subject`），
 成功与失败都记；审计写失败 MUST NOT 改变调用结果。`GET /api/calls?limit=N` 返回最近 N 条（默认 50，上限 500，按 `id desc`）。
 
 #### Scenario: 成功调用留痕

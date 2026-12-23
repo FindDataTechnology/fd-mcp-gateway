@@ -3,6 +3,7 @@
 
 import http from "node:http";
 import { Gateway, GATEWAY_VERSION } from "./gateway.mjs";
+import { authenticatorFromEnv, createAuthenticator, logtoConfigFromEnv } from "./auth.mjs";
 import {
   ValidationError,
   listServers,
@@ -19,10 +20,19 @@ import {
 
 const MAX_BODY = 8 * 1024 * 1024;
 
-function sendJson(res, status, obj) {
+function sendJson(res, status, obj, headers = {}) {
   const body = JSON.stringify(obj);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(body) });
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(body), ...headers });
   res.end(body);
+}
+
+function isPublicPath(path) {
+  return path === "/health" || path === "/.well-known/oauth-protected-resource" || path.startsWith("/.well-known/oauth-protected-resource/");
+}
+
+function requestOrigin(req) {
+  const proto = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim() || "http";
+  return `${proto}://${req.headers.host ?? "localhost"}`;
 }
 
 function readBody(req) {
@@ -53,13 +63,21 @@ async function readJson(req) {
   }
 }
 
-export function createGatewayServer({ pool, token = process.env.FD_GATEWAY_TOKEN ?? "", gateway } = {}) {
+export function createGatewayServer({ pool, token, logto, auth, gateway } = {}) {
   const g = gateway ?? new Gateway(pool);
+  // auth 优先；没传就按 env 建（显式传 token 的旧调用方式仍然成立：token 优先于 env）
+  const authenticator =
+    auth ??
+    createAuthenticator({
+      token: token === undefined ? (process.env.FD_GATEWAY_TOKEN ?? "") : token,
+      logto: logto === undefined ? logtoConfigFromEnv(process.env) : logto,
+    });
 
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://localhost");
     const path = u.pathname.replace(/\/+$/, "") || "/";
     const method = req.method ?? "GET";
+    const origin = requestOrigin(req);
 
     try {
       if (path === "/health" && method === "GET") {
@@ -74,9 +92,39 @@ export function createGatewayServer({ pool, token = process.env.FD_GATEWAY_TOKEN
         }
       }
 
-      if (token && path !== "/health") {
-        const auth = String(req.headers.authorization ?? "");
-        if (auth !== `Bearer ${token}`) return sendJson(res, 401, { error: "unauthorized" });
+      // RFC 9728：MCP 客户端靠它发现 Logto 授权服务器（无需鉴权）
+      if (path === "/.well-known/oauth-protected-resource" || path.startsWith("/.well-known/oauth-protected-resource/")) {
+        if (method !== "GET") return sendJson(res, 405, { error: "只支持 GET" });
+        const suffix = path.slice("/.well-known/oauth-protected-resource".length);
+        return sendJson(res, 200, authenticator.resourceMetadata(`${origin}${suffix}`), { "cache-control": "public, max-age=300" });
+      }
+
+      // ── 鉴权：除 /health 与 RFC 9728 元数据外，一切要有效凭据 ──
+      let identity = null;
+      if (!isPublicPath(path)) {
+        const result = await authenticator.authenticate(req.headers.authorization);
+        if (!result.ok) {
+          const header = authenticator.challenge(origin, {
+            error: result.error === "invalid_token" ? "invalid_token" : undefined,
+            description: result.message,
+          });
+          return sendJson(res, 401, { error: "unauthorized", detail: result.message }, { "www-authenticate": header });
+        }
+        identity = result.identity;
+
+        // 目录写面要 gateway:write；读面要 read
+        if (path.startsWith("/api/")) {
+          const need = method === "GET" || method === "HEAD" ? "read" : "write";
+          if (!identity.perms.has(need)) {
+            const scope = need === "write" ? "gateway:write" : "gateway:read";
+            return sendJson(
+              res,
+              403,
+              { error: "insufficient_scope", required: scope },
+              { "www-authenticate": authenticator.challenge(origin, { error: "insufficient_scope", scope }) },
+            );
+          }
+        }
       }
 
       // ── MCP 端点 ──
@@ -91,9 +139,19 @@ export function createGatewayServer({ pool, token = process.env.FD_GATEWAY_TOKEN
         }
         const batch = Array.isArray(payload);
         const messages = batch ? payload : [payload];
+        const need = messages.some((m) => m && m.method === "tools/call") ? "call" : "read";
+        if (!identity.perms.has(need)) {
+          const scope = need === "call" ? "gateway:call" : "gateway:read";
+          return sendJson(
+            res,
+            403,
+            { error: "insufficient_scope", required: scope },
+            { "www-authenticate": authenticator.challenge(origin, { error: "insufficient_scope", scope }) },
+          );
+        }
         const responses = [];
         for (const m of messages) {
-          const r = await g.handleRpc(m, { serverName });
+          const r = await g.handleRpc(m, { serverName, subject: identity.subject ?? null });
           if (r) responses.push(r);
         }
         if (responses.length === 0) {
@@ -177,5 +235,6 @@ export function createGatewayServer({ pool, token = process.env.FD_GATEWAY_TOKEN
   });
 
   server.gateway = g;
+  server.auth = authenticator;
   return server;
 }

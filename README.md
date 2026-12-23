@@ -6,7 +6,7 @@
 - **本地与云端是同一份代码、同一个启动命令**，只靠环境变量区分
 - 本地直接吃 facet 必带的那个 PG 实例（同一个 5432，独立 database `fd_mcp_gateway`，schema `mcp_gateway`）
 - 不需要高可用：单副本，坏了重启；访问批次不高，省资源
-- 唯一运行时依赖：`pg`（`node_modules` 14 个包，832K）
+- 运行时依赖只有两个：`pg` + `jose`（`node_modules` 15 个包，1.2M）
 
 ## 快速开始
 
@@ -48,7 +48,11 @@ node src/cli.mjs skill rm demo
 | `FD_GATEWAY_PG_URL` | 未设 → 用 `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` 拼 → 再退 `postgresql://localhost:5432/fd_mcp_gateway` | 连接串唯一真源 |
 | `FD_GATEWAY_PORT` | `7391` | |
 | `FD_GATEWAY_HOST` | `127.0.0.1` | 云端设 `0.0.0.0` |
-| `FD_GATEWAY_TOKEN` | 空 = 开放 | 设了之后 `/mcp*` 与 `/api/*` 要 `Authorization: Bearer <token>`；`/health` 始终开放 |
+| `FD_GATEWAY_TOKEN` | 空 = 开放 | 静态 bearer 兜底（全权）；设了之后 `/mcp*` 与 `/api/*` 要 `Authorization: Bearer <token>`；`/health` 始终开放 |
+| `FD_GATEWAY_LOGTO_ENDPOINT` | 空（不开 Logto） | 设了即开 Logto access token 验签，如 `https://auth.finddatatech.cloud`（issuer=`<endpoint>/oidc`，JWKS=`<endpoint>/oidc/jwks`） |
+| `FD_GATEWAY_LOGTO_AUDIENCE` | `https://mcp.finddatatech.cloud/api,https://mcp.finddatatech.cloud` | 接受的 `aud`（逗号分隔；与 registry 时代 advert 的 resource/origin 一致） |
+| `FD_GATEWAY_LOGTO_ISSUER` | `<endpoint>/oidc` | 覆盖 issuer |
+| `FD_GATEWAY_LOGTO_JWKS_URL` | `<endpoint>/oidc/jwks` | 覆盖 JWKS 地址（内网走内部地址时用） |
 | `FD_GATEWAY_CALL_TIMEOUT_MS` | `30000` | 单次后端调用超时 |
 | `FD_GATEWAY_STDIO_IDLE_MS` | `300000` | stdio 子进程空闲多久回收（0 = 不回收） |
 
@@ -58,6 +62,32 @@ node src/cli.mjs skill rm demo
 FD_GATEWAY_HOST=0.0.0.0 FD_GATEWAY_TOKEN=... FD_GATEWAY_PG_URL=postgresql://... node src/cli.mjs serve
 ```
 
+## 鉴权（Logto 兼容）
+
+三种模式，由环境变量决定：`open`（都没配，只该本地开发） / `token`（`FD_GATEWAY_TOKEN`） / `logto` / `token+logto`。`serve` 启动时会打印当前模式。
+
+| 凭据 | 怎么来 | 权限 |
+|---|---|---|
+| Logto access token | Logto 签的 OIDC JWT（`Authorization: Bearer <jwt>`） | 默认 read+call；写目录要 scope `gateway:write`；`gateway:admin` 或 Logto role `gateway-admin` = 全权 |
+| 静态 token | 运维/本地 `FD_GATEWAY_TOKEN` | 全权 |
+
+- 验签：`jose` 远程 JWKS（`<endpoint>/oidc/jwks`，缓存 10 分钟），检查 `iss=<endpoint>/oidc`、`aud ∈ FD_GATEWAY_LOGTO_AUDIENCE`、`exp`；算法 RS256 / ES384 / ES256（Logto 现用 ES384）。
+- JWKS 拉不到时冷却 30s（之后 401 `detail` 是 `jwks_unavailable: ...`，不会每个请求都等满超时）；kid 轮换会强制刷新一次（最小间隔 5s）。
+- scope 模型：token 不带任何 `gateway:*` scope → 默认 `read`+`call`（兼容存量没配 scope 的 M2M app）；带了 `gateway:*` → 只认显式的 `gateway:read` / `gateway:call` / `gateway:write`（隐含 read）/ `gateway:admin`。
+- 权限表：`GET /api/*` → read；`POST/PATCH/DELETE /api/*` → write；MCP `tools/list` 等 → read；MCP `tools/call` → call。
+- 401 带 `WWW-Authenticate: Bearer realm="fd-mcp-gateway", resource_metadata="<origin>/.well-known/oauth-protected-resource"`；403 带 `Bearer error="insufficient_scope", scope="gateway:write"`。
+- `GET /.well-known/oauth-protected-resource`（RFC 9728，公开）：`authorization_servers: ["<issuer>"]`、`scopes_supported: ["gateway:read","gateway:call","gateway:write"]`。
+- 每次 `tools/call` 的审计行带 `subject`（Logto `sub` / `static-token`）。
+
+开 Logto 的云端形态：
+
+```bash
+FD_GATEWAY_HOST=0.0.0.0 \
+FD_GATEWAY_LOGTO_ENDPOINT=https://auth.finddatatech.cloud \
+FD_GATEWAY_PG_URL=postgresql://... \
+node src/cli.mjs serve
+```
+
 ## HTTP API
 
 设了 `FD_GATEWAY_TOKEN` 时，除 `/health` 外都要带 `Authorization: Bearer <token>`。
@@ -65,6 +95,7 @@ FD_GATEWAY_HOST=0.0.0.0 FD_GATEWAY_TOKEN=... FD_GATEWAY_PG_URL=postgresql://... 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health` | `{ok, servers, skills, version}`；DB 不可达 → 503 `{ok:false,error}` |
+| GET | `/.well-known/oauth-protected-resource` | RFC 9728 元数据（公开） |
 | GET | `/api/servers` | `{servers, total}` |
 | POST | `/api/servers` | 201 `{server}`；校验失败 400 `{error}` |
 | GET | `/api/servers/<name>` | `{server}`，不存在 404 |
@@ -114,7 +145,7 @@ schema `mcp_gateway`（全量 DDL 在 `src/db.mjs`，幂等）：
 
 - `servers(name pk, description, transport, url, headers jsonb, command, args jsonb, env jsonb, enabled, tags jsonb, created_at, updated_at)`
 - `skills(name pk, description, content, tags jsonb, created_at, updated_at)`
-- `calls(id bigserial pk, ts, server, tool, ok, duration_ms, error)`
+- `calls(id bigserial pk, ts, server, tool, ok, duration_ms, error, subject)`
 
 ## 测试
 

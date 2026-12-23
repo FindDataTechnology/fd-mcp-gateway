@@ -90,9 +90,12 @@ CREATE TABLE IF NOT EXISTS ${SCHEMA}.calls (
   tool        text NOT NULL,
   ok          boolean NOT NULL,
   duration_ms integer NOT NULL,
-  error       text
+  error       text,
+  subject     text
 );
 CREATE INDEX IF NOT EXISTS calls_ts_desc ON ${SCHEMA}.calls (ts DESC);
+-- 老库补列（2026-12-24 auth 落地：审计带调用方 subject）
+ALTER TABLE ${SCHEMA}.calls ADD COLUMN IF NOT EXISTS subject text;
 `;
 
 /** 幂等建 schema + 三张表。并发安全：advisory lock 串行化（CREATE SCHEMA IF NOT EXISTS 会竞态）。 */

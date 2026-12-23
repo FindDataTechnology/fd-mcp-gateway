@@ -13,6 +13,7 @@ import {
   getServer,
 } from "./catalog.mjs";
 import { createGatewayServer } from "./server.mjs";
+import { authenticatorFromEnv } from "./auth.mjs";
 
 function parseArgs(argv) {
   const pos = [];
@@ -94,7 +95,13 @@ async function main() {
   FD_GATEWAY_PG_URL    PG 连接串（默认 postgresql://localhost:5432/fd_mcp_gateway）
   FD_GATEWAY_PORT      端口（默认 7391）
   FD_GATEWAY_HOST      监听地址（默认 127.0.0.1；云端设 0.0.0.0）
-  FD_GATEWAY_TOKEN     设置后 /mcp 与 /api/* 要 Authorization: Bearer <token>`);
+  FD_GATEWAY_TOKEN     设置后 /mcp 与 /api/* 要 Authorization: Bearer <token>（静态兜底，全权）
+  FD_GATEWAY_LOGTO_ENDPOINT   Logto 公网地址（如 https://auth.finddatatech.cloud）→ 开 Logto access token 验签
+  FD_GATEWAY_LOGTO_AUDIENCE   接受的 aud（逗号分隔；默认 https://mcp.finddatatech.cloud/api,https://mcp.finddatatech.cloud）
+  FD_GATEWAY_LOGTO_ISSUER     覆盖 issuer（默认 <endpoint>/oidc）
+  FD_GATEWAY_LOGTO_JWKS_URL   覆盖 JWKS 地址（默认 <endpoint>/oidc/jwks）
+
+鉴权权限：有效 Logto token 默认 read+call；写目录（POST/PATCH/DELETE）要 scope gateway:write（或 gateway:admin / role gateway-admin）。`);
     return;
   }
 
@@ -110,12 +117,18 @@ async function main() {
     const port = Number(flags.port ?? process.env.FD_GATEWAY_PORT ?? 7391);
     const host = String(flags.host ?? process.env.FD_GATEWAY_HOST ?? "127.0.0.1");
     const pool = await openStore();
-    const server = createGatewayServer({ pool });
+    const auth = authenticatorFromEnv();
+    const server = createGatewayServer({ pool, auth });
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, host, resolve);
     });
     console.log(`fd-mcp-gateway listening on http://${host}:${port}  (db ${gatewayPgUrl()})`);
+    console.log(
+      auth.mode === "open"
+        ? `auth: open（未设 FD_GATEWAY_TOKEN / FD_GATEWAY_LOGTO_ENDPOINT —— 只该本地开发用）`
+        : `auth: ${auth.mode}${auth.hasLogto ? `  logto issuer=${auth.issuer} aud=${auth.audiences.join(",")}` : ""}`,
+    );
     const stop = async () => {
       server.gateway?.closeAll?.();
       server.close();

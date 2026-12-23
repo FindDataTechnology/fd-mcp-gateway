@@ -216,18 +216,18 @@ export async function deleteSkill(pool, name) {
 
 // ── calls（审计）─────────────────────────────────────────────────────────────
 
-export async function recordCall(pool, { server, tool, ok, durationMs, error = null }) {
+export async function recordCall(pool, { server, tool, ok, durationMs, error = null, subject = null }) {
   const msg = error == null ? null : String(error).slice(0, 500);
   await pool.query(
-    "insert into mcp_gateway.calls (server, tool, ok, duration_ms, error) values ($1,$2,$3,$4,$5)",
-    [server, tool, ok, Math.max(0, Math.round(durationMs)), msg],
+    "insert into mcp_gateway.calls (server, tool, ok, duration_ms, error, subject) values ($1,$2,$3,$4,$5,$6)",
+    [server, tool, ok, Math.max(0, Math.round(durationMs)), msg, subject == null ? null : String(subject).slice(0, 200)],
   );
 }
 
 export async function listCalls(pool, limit = 50) {
   const n = Math.min(Math.max(Number(limit) || 50, 1), 500);
   const r = await pool.query(
-    "select id, ts, server, tool, ok, duration_ms, error from mcp_gateway.calls order by id desc limit $1",
+    "select id, ts, server, tool, ok, duration_ms, error, subject from mcp_gateway.calls order by id desc limit $1",
     [n],
   );
   return r.rows.map((x) => ({
@@ -238,5 +238,6 @@ export async function listCalls(pool, limit = 50) {
     ok: x.ok,
     durationMs: x.duration_ms,
     error: x.error ?? null,
+    subject: x.subject ?? null,
   }));
 }

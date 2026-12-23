@@ -4,13 +4,18 @@
   "private": true,
   "type": "module",
   "description": "Local-first MCP gateway + catalog store: one Node process, one PostgreSQL database, no human console.",
-  "bin": { "fd-mcp-gateway": "src/cli.mjs" },
+  "bin": {
+    "fd-mcp-gateway": "src/cli.mjs"
+  },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/*.test.mjs",
     "serve": "node src/cli.mjs serve"
   },
   "dependencies": {
+    "jose": "^6.3.1",
     "pg": "^8.13.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

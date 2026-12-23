@@ -29,3 +29,13 @@
 - 本地实测：真 PG `fd_mcp_gateway` 库 + `serve --port 7391` → `POST /mcp initialize` 回 `serverInfo.name=fd-mcp-gateway`；`tools/list` 聚合出 `local-echo__add`；`tools/call` 19+23 → `"42"`；`/api/calls` 落 1 行；`/health` 200 `{ok:true,servers:1,skills:0,version:"0.1.0"}`；`skill add/list/rm` 往返通过
 - 资源：网关进程 RSS 51.3 MB（空载）/ 50.9 MB（调用后）；node_modules 832K / 14 包
 - 并发修：`CREATE SCHEMA IF NOT EXISTS` 会竞态 → `ensureSchema` 用 `pg_advisory_lock(727001)`；测试串行 `--test-concurrency=1`
+
+
+## 4. Logto 兼容鉴权（2026-12-24 追加）
+
+- [x] 4.1 `src/auth.mjs`：Logto access token 验签（jose 远程 JWKS，iss/aud/exp，RS256/ES384/ES256）+ 静态 token 兜底 + open 模式
+- [x] 4.2 权限模型：read/call/write；无 `gateway:*` scope 默认 read+call；`gateway:write` 写目录；`gateway:admin` / role `gateway-admin` 全权
+- [x] 4.3 `server.mjs` 接入：401 + `WWW-Authenticate`（resource_metadata / insufficient_scope）、403、`/.well-known/oauth-protected-resource`、`calls.subject`
+- [x] 4.4 `cli.mjs serve` 从 env 建 authenticator 并打印 auth 模式；help 补 env 说明
+- [x] 4.5 `test/auth.test.mjs` 9 条：权限映射 / env / ES384 / RS256 / 过期·错 aud·错 iss·改签名 / 模式 / HTTP 全链路（401→200→403→201+审计 subject）/ JWKS 失败冷却 / kid 轮换
+  - **verify**: `node --test --test-concurrency=1 test/auth.test.mjs`

@@ -73,14 +73,26 @@ calls(
 - 进程内串行化请求（一次一条，等响应），带超时（默认 30s，`FD_GATEWAY_CALL_TIMEOUT_MS` 可调）。
 - 空闲 5 分钟自动 kill（`FD_GATEWAY_STDIO_IDLE_MS`）；server 记录变更时 kill 旧进程。
 
-## D5 — 鉴权
+## D5 — 鉴权（Logto 兼容）
 
-- `FD_GATEWAY_TOKEN` 设置 → `/mcp*` 与 `/api/*` 都要 `Authorization: Bearer <token>`；不设 → 开放（本地默认）。
-- 不实现 OAuth。云端多租户不在这版范围（如需要，后续加 `tokens` 表）。
+- **Logto access token**：`FD_GATEWAY_LOGTO_ENDPOINT` 设置即开；`jose` 远程 JWKS
+  （`<endpoint>/oidc/jwks`，缓存 10min）验签，校验 `iss=<endpoint>/oidc`、
+  `aud ∈ FD_GATEWAY_LOGTO_AUDIENCE`（默认 `https://mcp.finddatatech.cloud/api,https://mcp.finddatatech.cloud`）、`exp`；
+  算法 RS256 / ES384 / ES256（Logto 现用 ES384）。
+- **静态兜底**：`FD_GATEWAY_TOKEN`（constant-time 比较，全权）。
+- **权限**：read / call / write。有效 Logto token 无 `gateway:*` scope → 默认 read+call（兼容存量 M2M）；
+  有 `gateway:*` scope → 只认显式（`gateway:read` / `gateway:call` / `gateway:write`(隐含 read) / `gateway:admin`）；
+  role `gateway-admin` → 全权。GET `/api/*` 要 read；非 GET `/api/*` 要 write；MCP `tools/call` 要 call，其余要 read。
+- **挑战**：401 `WWW-Authenticate: Bearer realm="fd-mcp-gateway", resource_metadata="<origin>/.well-known/oauth-protected-resource"`；
+  403 `Bearer error="insufficient_scope", scope="gateway:write|gateway:call|gateway:read"`。
+- **RFC 9728 元数据**：`GET /.well-known/oauth-protected-resource` 公开，`authorization_servers:[issuer]`、
+  `scopes_supported:["gateway:read","gateway:call","gateway:write"]`。
+- 不实现 OAuth 授权码流程（那是 Logto 的事）；网关只做资源服务器（resource server）。
 
 ## D6 — 审计
 
-- 每次 `tools/call`（无论成功、工具级失败、协议失败）插一行 `calls`；失败带 `error` 文本（截断 500 字符）。
+- 每次 `tools/call`（无论成功、工具级失败、协议失败）插一行 `calls`；失败带 `error` 文本（截断 500 字符）；
+  `subject` 记调用方（Logto `sub` / `static-token` / null）。
 - 写审计失败**不**影响调用结果（swallow + 打印）。
 - 低频：单次调用一次 insert，无批量任务。
 
@@ -89,6 +101,7 @@ calls(
 | 方法 | 路径 | 用途 |
 |---|---|---|
 | GET | `/health` | `{ok:true, servers:n, skills:m, version}`（不鉴权） |
+| GET | `/.well-known/oauth-protected-resource` | RFC 9728 元数据（不鉴权） |
 | POST | `/mcp` | MCP 聚合端点（Streamable HTTP） |
 | POST | `/mcp/<server>` | MCP 单 server 端点 |
 | GET | `/api/servers` | 列表（`{servers, total}`） |
