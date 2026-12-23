@@ -116,6 +116,38 @@ FD_GATEWAY_PG_URL=postgresql://... \
 node src/cli.mjs serve
 ```
 
+### 云端 Logto M2M 接线（2026-12-24）
+
+旧 registry 的 `LOGTO_M2M_CLIENT_*` 在 Logto 重建后已不存在（`invalid_client`），网关的 M2M 客户端是新建的：
+
+- API resource `https://mcp.finddatatech.cloud/api`（默认租户），scope：`gateway:read` `gateway:call` `gateway:write` `gateway:admin`
+- role `mcp-gateway-caller`（MachineToMachine）绑上四个 scope
+- M2M app `fd-mcp-gateway`（client_id `i5v14gib0974dmb4fb06w`）+ 角色绑定；client secret 走 `/api/applications/<id>/secrets` 新建
+- 凭据落 `fd-prod` Secret `fd-mcp-gateway-logto-m2m`（`FD_GATEWAY_LOGTO_CLIENT_ID/SECRET/TOKEN_ENDPOINT/RESOURCE/SCOPES`）
+
+换 token（Logto `token_endpoint_auth_method=client_secret_basic`，必须 HTTP Basic，body 里传 client_secret 会 `invalid_client`）：
+
+```bash
+curl -s -X POST https://auth.finddatatech.cloud/oidc/token \
+  -u "$FD_GATEWAY_LOGTO_CLIENT_ID:$FD_GATEWAY_LOGTO_CLIENT_SECRET" \
+  --data-urlencode grant_type=client_credentials \
+  --data-urlencode resource=https://mcp.finddatatech.cloud/api \
+  --data-urlencode 'scope=gateway:read gateway:call gateway:write gateway:admin'
+```
+
+坑：Logto 的 Management API 也分租户——`auth-admin` 端点的 `m-admin` token 建出来的 resource/app 落在 `admin` 租户，default 租户的 OIDC 看不见（token 换出来就是 `invalid_client`）；默认租户的资源要在 default 租户里建（本仓这批对象已把 tenant 改回 `default`）。
+
+## 迁移旧 registry 数据
+
+```bash
+node scripts/migrate-from-registry.mjs --dry-run              # 读 migrations/registry-export-2026-12-24/
+FD_GATEWAY_PG_URL=... node scripts/migrate-from-registry.mjs  # 幂等 upsert（servers/skills/bundles）
+```
+
+- 快照：`migrations/registry-export-2026-12-24/`（旧 mongo 的 servers/virtual-servers/skills/agents + spine replica 的 38 servers/249 skills）
+- 迁移结果：37 server（`airegistry-tools` 跳过）、9 bundle（≡ virtual server）、110 skill（有正文的）
+- 后端 `Authorization`：401 的 8 条线用 `fd-prod` 的 `*-line-token` secret 写进了 `servers.headers`（不经 git）
+
 ## HTTP API
 
 设了 `FD_GATEWAY_TOKEN` 时，除 `/health` 外都要带 `Authorization: Bearer <token>`。
