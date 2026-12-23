@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+// ── CLI：serve / init / server add|list|rm / skill add|list|rm ───────────────
+
+import { readFileSync } from "node:fs";
+import { openStore, gatewayPgUrl } from "./db.mjs";
+import {
+  listServers,
+  upsertServer,
+  deleteServer,
+  listSkills,
+  upsertSkill,
+  deleteSkill,
+  getServer,
+} from "./catalog.mjs";
+import { createGatewayServer } from "./server.mjs";
+
+function parseArgs(argv) {
+  const pos = [];
+  const flags = {};
+  const multi = new Set(["header", "arg", "env"]);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) {
+      pos.push(a);
+      continue;
+    }
+    let key = a.slice(2);
+    let val;
+    const eq = key.indexOf("=");
+    if (eq > 0) {
+      val = key.slice(eq + 1);
+      key = key.slice(0, eq);
+    } else {
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith("--")) {
+        val = next;
+        i++;
+      } else {
+        val = true;
+      }
+    }
+    if (multi.has(key)) {
+      flags[key] = [...(flags[key] ?? []), val];
+    } else {
+      flags[key] = val;
+    }
+  }
+  return { pos, flags };
+}
+
+function kv(list = []) {
+  const out = {};
+  for (const item of list) {
+    const i = String(item).indexOf(":");
+    if (i < 0) throw new Error(`格式应为 "K: V"：${item}`);
+    out[String(item).slice(0, i).trim()] = String(item).slice(i + 1).trim();
+  }
+  return out;
+}
+
+function kvEnv(list = []) {
+  const out = {};
+  for (const item of list) {
+    const i = String(item).indexOf("=");
+    if (i < 0) throw new Error(`格式应为 "K=V"：${item}`);
+    out[String(item).slice(0, i)] = String(item).slice(i + 1);
+  }
+  return out;
+}
+
+function out(obj) {
+  console.log(JSON.stringify(obj, null, 2));
+}
+
+async function main() {
+  const { pos, flags } = parseArgs(process.argv.slice(2));
+  const cmd = pos[0] ?? "help";
+
+  if (cmd === "help" || cmd === "--help" || flags.help) {
+    console.log(`fd-mcp-gateway — local-first MCP gateway + catalog store
+
+用法:
+  fd-mcp-gateway init                                     建库/建表（幂等）
+  fd-mcp-gateway serve [--port 7391] [--host 127.0.0.1]   起网关
+  fd-mcp-gateway server list
+  fd-mcp-gateway server add <name> --url <url> [--header "K: V"]...
+  fd-mcp-gateway server add <name> --cmd <exe> [--arg a]... [--env K=V]...
+  fd-mcp-gateway server rm <name>
+  fd-mcp-gateway skill list
+  fd-mcp-gateway skill add <name> --file SKILL.md [--desc "..."]
+  fd-mcp-gateway skill rm <name>
+
+环境变量:
+  FD_GATEWAY_PG_URL    PG 连接串（默认 postgresql://localhost:5432/fd_mcp_gateway）
+  FD_GATEWAY_PORT      端口（默认 7391）
+  FD_GATEWAY_HOST      监听地址（默认 127.0.0.1；云端设 0.0.0.0）
+  FD_GATEWAY_TOKEN     设置后 /mcp 与 /api/* 要 Authorization: Bearer <token>`);
+    return;
+  }
+
+  if (cmd === "init") {
+    const pool = await openStore();
+    const r = await pool.query("select count(*)::int as n from mcp_gateway.servers");
+    console.log(`ok: schema mcp_gateway 就绪（${gatewayPgUrl()}），servers=${r.rows[0].n}`);
+    await pool.end();
+    return;
+  }
+
+  if (cmd === "serve") {
+    const port = Number(flags.port ?? process.env.FD_GATEWAY_PORT ?? 7391);
+    const host = String(flags.host ?? process.env.FD_GATEWAY_HOST ?? "127.0.0.1");
+    const pool = await openStore();
+    const server = createGatewayServer({ pool });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, resolve);
+    });
+    console.log(`fd-mcp-gateway listening on http://${host}:${port}  (db ${gatewayPgUrl()})`);
+    const stop = async () => {
+      server.gateway?.closeAll?.();
+      server.close();
+      await pool.end().catch(() => {});
+      process.exit(0);
+    };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+    return;
+  }
+
+  if (cmd === "server") {
+    const sub = pos[1];
+    const pool = await openStore();
+    try {
+      if (sub === "list") return out({ servers: await listServers(pool) });
+      if (sub === "add") {
+        const name = pos[2];
+        if (!name) throw new Error("server add 需要 name");
+        const input = { name, description: flags.desc === undefined ? "" : String(flags.desc) };
+        if (flags.url) {
+          input.transport = "http";
+          input.url = String(flags.url);
+          if (flags.header) input.headers = kv(flags.header);
+        } else if (flags.cmd) {
+          input.transport = "stdio";
+          input.command = String(flags.cmd);
+          if (flags.arg) input.args = flags.arg.map(String);
+          if (flags.env) input.env = kvEnv(flags.env);
+        } else {
+          throw new Error("server add 需要 --url 或 --cmd");
+        }
+        out({ server: await upsertServer(pool, input) });
+        return;
+      }
+      if (sub === "rm") {
+        const name = pos[2];
+        if (!name) throw new Error("server rm 需要 name");
+        const deleted = await deleteServer(pool, name);
+        out({ deleted });
+        return;
+      }
+      if (sub === "show") {
+        out({ server: await getServer(pool, pos[2]) });
+        return;
+      }
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+
+  if (cmd === "skill") {
+    const sub = pos[1];
+    const pool = await openStore();
+    try {
+      if (sub === "list") return out({ skills: (await listSkills(pool)).map(({ content, ...rest }) => ({ ...rest, contentBytes: Buffer.byteLength(content) })) });
+      if (sub === "add") {
+        const name = pos[2];
+        if (!name) throw new Error("skill add 需要 name");
+        if (!flags.file) throw new Error("skill add 需要 --file <path>");
+        const content = readFileSync(String(flags.file), "utf8");
+        out({ skill: await upsertSkill(pool, { name, content, description: flags.desc === undefined ? "" : String(flags.desc) }) });
+        return;
+      }
+      if (sub === "rm") {
+        out({ deleted: await deleteSkill(pool, pos[2]) });
+        return;
+      }
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+
+  console.error(`未知命令：${cmd}（fd-mcp-gateway help 看用法）`);
+  process.exitCode = 2;
+}
+
+main().catch((e) => {
+  console.error(`fd-mcp-gateway: ${e?.message ?? e}`);
+  process.exitCode = 1;
+});
